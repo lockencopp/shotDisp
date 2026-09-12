@@ -1,0 +1,250 @@
+# shotDisp
+
+`shotDisp` is a Bluetooth Low Energy shot-timer display for an Adafruit
+MatrixPortal S3 and a 64 x 32 HUB75 RGB LED matrix. It automatically scans for
+a supported timer, then displays shot count and elapsed time on the matrix.
+
+Supported timers:
+
+- SpecialPie SP M1A2, advertised as `SP M1A2...`
+- Shooters Global timers, advertised as `SG-SST...`
+
+The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
+
+## Features
+
+- Scan for supported BLE shot timers with the MatrixPortal S3 `UP` button.
+- Display connection, scan, failure, running, and stopped states.
+- Display timer-reported shot count and elapsed time.
+- Flash elapsed time red for 200 ms after each detected shot.
+- Show a red border around the final result when timer stops.
+- Decode Shooters Global armed/countdown packets and show remaining countdown.
+- Subscribe to Shooters Global rich event stream when available, which provides
+  timer shot count directly.
+
+## Hardware
+
+Required hardware:
+
+- Adafruit MatrixPortal S3.
+- 64 x 32 HUB75 RGB LED matrix with 1:4 scan rate.
+- USB cable for power, upload, and serial monitoring.
+- Supported Bluetooth LE shot timer.
+
+Firmware uses MatrixPortal S3's built-in `PIN_BUTTON_UP` for scanning. The
+matrix pin assignments are defined in [src/main.cpp](src/main.cpp) and match
+the MatrixPortal S3 wiring:
+
+```cpp
+uint8_t rgbPins[]  = {42, 41, 40, 38, 39, 37};
+uint8_t addrPins[] = {45, 36, 48, 35, 21};
+uint8_t clockPin   = 2;
+uint8_t latchPin   = 47;
+uint8_t oePin      = 14;
+```
+
+Use a stable 5 V supply sized for the connected LED matrix. Matrix current can
+exceed USB power capability at high brightness or bright full-screen content.
+
+## Setup
+
+1. Install [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html)
+   or PlatformIO IDE for VS Code.
+2. Open this project folder in PlatformIO.
+3. Connect the MatrixPortal S3 through USB.
+4. Build firmware:
+
+   ```powershell
+   platformio run
+   ```
+
+5. Upload firmware:
+
+   ```powershell
+   platformio run --target upload
+   ```
+
+6. Open serial monitor at 115200 baud:
+
+   ```powershell
+   platformio device monitor
+   ```
+
+`platformio.ini` selects `adafruit_matrixportal_esp32s3`, Arduino framework,
+and required libraries. It uses pioarduino's Espressif32 platform release.
+
+## Use
+
+1. Power MatrixPortal and timer.
+2. Matrix shows `IDLE`.
+3. Press MatrixPortal `UP` button once.
+4. Matrix shows `SCAN` for up to 10 seconds.
+5. Turn on supported timer and ensure it advertises over BLE.
+6. On connection, matrix shows `CONN`.
+7. Start timer normally. Matrix switches to run display when timer starts.
+
+During a run, display has two lines:
+
+- Top: shot number, for example `#3`.
+- Bottom: elapsed shot time, for example `12.45`.
+
+Elapsed time is device-reported. Firmware does not generate a local timer,
+which prevents drift from timer's real timing.
+
+When timer stops, final shot/time remain visible with a red border. On BLE
+disconnect, matrix returns to `IDLE`.
+
+### Display states
+
+| Screen | Color | Meaning |
+| --- | --- | --- |
+| `IDLE` | Blue | Ready to scan. |
+| `SCAN` | Yellow | Searching for supported timer. |
+| `CONN` | Green | Connected; waiting for timer event. |
+| `READY` plus time | Yellow | Shooters Global countdown active. |
+| Shot/time | Green | Timer running. |
+| Shot/time | Red flash | New shot received. |
+| Red border | Red | Timer stopped. |
+| `FAIL` | Red | Connection, pairing, service, or subscription failed. |
+
+## Timer support
+
+### SpecialPie SP M1A2
+
+Firmware scans for device names containing `SP M1A2`. It subscribes to:
+
+| Service | Characteristic | Purpose |
+| --- | --- | --- |
+| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | Timer events |
+
+Decoded events:
+
+| Type | Meaning | Display action |
+| --- | --- | --- |
+| `0x34` | Timer start | Reset shots/time; show run display. |
+| `0x36` | Shot detected | Update count and elapsed time. |
+| `0x18` | Timer stop | Preserve result; draw red border. |
+
+The firmware also attempts to read and print firmware version from the timer's
+information service when available.
+
+### Shooters Global SG-SST
+
+Firmware scans for device names beginning with `SG-SST`. These timers require
+BLE security pairing/bonding. The display initiates pairing after BLE
+connection with `secureConnection(60000)` and enables bonding in NimBLE.
+
+Confirm pairing on timer display when it requests confirmation. A failed or
+unconfirmed pairing produces `FAIL`.
+
+Firmware subscribes to primary event stream:
+
+| Service | Characteristic | Purpose |
+| --- | --- | --- |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | Countdown, start, shot, stop events |
+
+It also tries to subscribe to optional rich shot stream:
+
+| Service | Characteristic | Purpose |
+| --- | --- | --- |
+| `7520ffff-14d2-4cda-8b6b-697c554c9311` | `75200001-14d2-4cda-8b6b-697c554c9311` | Shot count and elapsed time |
+
+Decoded primary events:
+
+| Type | Meaning | Display action |
+| --- | --- | --- |
+| `0x00` | Armed/countdown | Read delay byte at offset 8 as deciseconds; show `READY` and remaining time. |
+| `0x24` | GO/start signal | Reset shots/time; show run display. |
+| `0x04` | Shot detected | Update elapsed time; increment local count only when rich stream unavailable. |
+| `0x01` | Stop | Preserve result; draw red border. |
+
+Rich `0x04` events provide 1-based shot count and elapsed milliseconds.
+
+## Serial diagnostics
+
+All BLE events are printed to serial at 115200 baud. Expected messages include:
+
+```text
+[BTN] Up pressed, starting BLE scan
+[BLE] found timer: SG-SST...
+[BLE] connect() succeeded
+[BLE] rich shot stream subscribed
+[BLE] COUNTDOWN 4.0s
+[BLE] TIMER START
+[BLE] SHOT #1  3.37s
+[BLE] TIMER STOP
+```
+
+Raw notification bytes are also logged. Use these logs when validating a new
+timer firmware version or investigating malformed frames.
+
+## Troubleshooting
+
+### No timer found
+
+- Press `UP` only after firmware shows `IDLE`.
+- Ensure timer is powered on and Bluetooth advertising is active.
+- Check advertised name starts with `SP M1A2` or `SG-SST`.
+- Keep timer close to MatrixPortal during scan.
+- Watch serial output to verify scan starts and device is discovered.
+
+### Shooters Global pairing fails
+
+- Confirm pairing code on timer display before 60-second security timeout.
+- Remove any previous pairing on the timer if it remains associated with a
+  different central device.
+- Reboot MatrixPortal and timer, then scan again.
+- Check serial output for `[BLE] pairing failed`.
+
+### Matrix shows `FAIL`
+
+Connection succeeded only when expected BLE service and notification
+characteristic exist. `FAIL` can indicate unsupported timer firmware, pairing
+failure, unavailable event service, or notification subscription failure.
+
+### Build fails
+
+Run build from project root, where [platformio.ini](platformio.ini) exists:
+
+```powershell
+platformio run
+```
+
+PlatformIO downloads board platform and declared libraries during first build.
+Internet access is required for initial dependency installation.
+
+## Project layout
+
+```text
+shotDisp/
+├── platformio.ini       PlatformIO board, framework, libraries, monitor settings
+├── src/
+│   └── main.cpp         Matrix rendering, BLE scan, connection, protocol decoding
+├── include/             Optional project headers
+├── lib/                 Optional private libraries
+└── test/                PlatformIO unit tests
+```
+
+## Limitations
+
+- Scan stops after first matching advertised timer.
+- Only one timer can be connected at once.
+- Countdown display is available only for Shooters Global armed packets.
+- Countdown reflects receipt time of armed packet; BLE transport latency can
+  cause a small visual offset from timer's physical countdown.
+- No timer settings are configured over BLE.
+- Firmware does not currently validate Shooters Global CRC16 fields.
+- No automatic reconnect after a timer disconnects; press `UP` to scan again.
+
+## Development
+
+Run a clean build when changing library versions or board configuration:
+
+```powershell
+platformio run --target clean
+platformio run
+```
+
+Keep protocol decoding changes isolated in `handleSpecialPieFrame`,
+`handleShootersGlobalFrame`, and `handleShootersGlobalRichFrame` in
+[src/main.cpp](src/main.cpp). Build firmware before upload.
