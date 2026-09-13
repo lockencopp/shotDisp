@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Adafruit_Protomatter.h>
 #include <NimBLEDevice.h>
+#include <Preferences.h>
 
 // Pins for Adafruit MatrixPortal S3
 uint8_t rgbPins[]  = {42, 41, 40, 38, 39, 37};
@@ -11,6 +12,26 @@ uint8_t oePin      = 14;
 
 Adafruit_Protomatter matrix(
   64, 4, 1, rgbPins, 4, addrPins, clockPin, latchPin, oePin, false);
+
+struct RgbColor {
+  uint8_t red;
+  uint8_t blue;
+  uint8_t green;
+};
+
+static const RgbColor COLOR_COUNTER        = {255, 255, 255};
+static const RgbColor COLOR_TIME           = {0, 255, 255};
+static const RgbColor COLOR_TIME_FLASH     = {255, 0, 0};
+static const RgbColor COLOR_COUNTDOWN      = {255, 255, 0};
+static const RgbColor COLOR_IDLE           = {0, 128, 255};
+static const RgbColor COLOR_SCANNING       = {255, 255, 0};
+static const RgbColor COLOR_CONNECTED      = {0, 255, 0};
+static const RgbColor COLOR_FAILED         = {255, 0, 0};
+static const RgbColor COLOR_STOPPED_BORDER = {128, 0, 0};
+
+uint16_t toColor565(const RgbColor& color) {
+  return matrix.color565(color.red, color.green, color.blue);
+}
 
 // SpecialPie SP M1A2 shot timer BLE protocol (see PROTOCOL.md)
 static const char*      SPECIALPIE_NAME_PREFIX = "SP M1A2";
@@ -25,6 +46,7 @@ static const NimBLEUUID UUID_SG_SERVICE_EVENTS("0000ffe0-0000-1000-8000-00805f9b
 static const NimBLEUUID UUID_SG_CHAR_NOTIFY("0000ffe1-0000-1000-8000-00805f9b34fb");
 static const NimBLEUUID UUID_SG_SERVICE_RICH_EVENTS("7520ffff-14d2-4cda-8b6b-697c554c9311");
 static const NimBLEUUID UUID_SG_CHAR_RICH_NOTIFY("75200001-14d2-4cda-8b6b-697c554c9311");
+static const uint32_t DIRECT_CONNECT_TIMEOUT_MS = 3000;
 
 static const uint8_t MSG_TIMER_START   = 0x34;
 static const uint8_t MSG_SHOT_DETECTED = 0x36;
@@ -39,18 +61,97 @@ bool                     sgSecondarySubscribed = false;
 enum TimerProtocol { TIMER_SPECIALPIE, TIMER_SHOOTERS_GLOBAL };
 TimerProtocol timerProtocol = TIMER_SPECIALPIE;
 
+Preferences timerPreferences;
+String savedTimerAddress;
+uint8_t savedTimerAddressType = BLE_ADDR_PUBLIC;
+bool hasSavedTimer = false;
+
+void loadSavedTimer() {
+  timerPreferences.begin("shotDisp", false);
+  savedTimerAddress = timerPreferences.getString("timerMac", "");
+  uint8_t savedProtocol = timerPreferences.getUChar("timerProto", TIMER_SPECIALPIE);
+  savedTimerAddressType = timerPreferences.getUChar("timerType", BLE_ADDR_PUBLIC);
+  hasSavedTimer = savedTimerAddress.length() > 0 && savedProtocol <= TIMER_SHOOTERS_GLOBAL;
+  if (hasSavedTimer) timerProtocol = static_cast<TimerProtocol>(savedProtocol);
+}
+
+void saveTimer(const NimBLEAddress& address, uint8_t addressType) {
+  timerPreferences.putString("timerMac", address.toString().c_str());
+  timerPreferences.putUChar("timerType", addressType);
+  timerPreferences.putUChar("timerProto", static_cast<uint8_t>(timerProtocol));
+}
+
 enum DisplayState { DISP_IDLE, DISP_SCANNING, DISP_CONNECTED, DISP_FAILED, DISP_COUNTDOWN, DISP_RUNNING, DISP_STOPPED };
 
-// Set from loop() (safe to touch the matrix) and from the BLE task (flags/data only).
-volatile DisplayState displayState  = DISP_IDLE;
-volatile bool          stateChanged  = true;
-volatile uint8_t       curShotCount   = 0;
-volatile float         curShotElapsed = 0.0f;
-volatile uint32_t      shotFlashUntil = 0;
-volatile uint8_t       countdownDeciseconds = 0;
-volatile uint32_t      countdownStartedAt   = 0;
+DisplayState displayState = DISP_IDLE;
+bool stateChanged = true;
+uint8_t curShotCount = 0;
+float curShotElapsed = 0.0f;
+uint32_t shotFlashUntil = 0;
+uint8_t countdownDeciseconds = 0;
+uint32_t countdownStartedAt = 0;
+portMUX_TYPE displayStateMutex = portMUX_INITIALIZER_UNLOCKED;
+
+struct DisplaySnapshot {
+  DisplayState state;
+  bool changed;
+  uint8_t shotCount;
+  float shotElapsed;
+  uint32_t flashUntil;
+  uint8_t countdownDeciseconds;
+  uint32_t countdownStartedAt;
+};
+
+void setDisplayState(DisplayState state) {
+  portENTER_CRITICAL(&displayStateMutex);
+  displayState = state;
+  stateChanged = true;
+  portEXIT_CRITICAL(&displayStateMutex);
+}
+
+void startRunningDisplay() {
+  portENTER_CRITICAL(&displayStateMutex);
+  curShotCount = 0;
+  curShotElapsed = 0.0f;
+  displayState = DISP_RUNNING;
+  stateChanged = true;
+  portEXIT_CRITICAL(&displayStateMutex);
+}
+
+uint8_t updateShotDisplay(uint8_t shotCount, float elapsed) {
+  uint32_t flashUntil = millis() + 200;
+  portENTER_CRITICAL(&displayStateMutex);
+  curShotCount = shotCount;
+  curShotElapsed = elapsed;
+  shotFlashUntil = flashUntil;
+  uint8_t updatedShotCount = curShotCount;
+  portEXIT_CRITICAL(&displayStateMutex);
+  return updatedShotCount;
+}
+
+void startCountdownDisplay(uint8_t deciseconds) {
+  uint32_t startedAt = millis();
+  portENTER_CRITICAL(&displayStateMutex);
+  countdownDeciseconds = deciseconds;
+  countdownStartedAt = startedAt;
+  displayState = DISP_COUNTDOWN;
+  stateChanged = true;
+  portEXIT_CRITICAL(&displayStateMutex);
+}
+
+DisplaySnapshot takeDisplaySnapshot() {
+  portENTER_CRITICAL(&displayStateMutex);
+  DisplaySnapshot snapshot = {
+    displayState, stateChanged, curShotCount, curShotElapsed, shotFlashUntil,
+    countdownDeciseconds, countdownStartedAt
+  };
+  if (displayState != DISP_RUNNING && displayState != DISP_COUNTDOWN) stateChanged = false;
+  portEXIT_CRITICAL(&displayStateMutex);
+  return snapshot;
+}
 
 uint8_t borderWidth = 1; // thickness in pixels of the stopped-state frame
+static const bool DEBUG_FONT_PREVIEW = false;
 
 // Default GFX font advances by 6px/char (5px glyph + 1px gap) regardless of
 // glyph ink, so use that instead of getTextBounds() ink-bounds for centering:
@@ -59,10 +160,79 @@ uint16_t textAdvanceWidth(const char* text, uint8_t size) {
   return strlen(text) * 6 * size;
 }
 
-void showMessage(const char* msg, uint16_t color) {
+static const uint8_t compactDigits[10][7] = {
+  {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E},
+  {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},
+  {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F},
+  {0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E},
+  {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02},
+  {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
+  {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E},
+  {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},
+  {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E},
+  {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}
+};
+
+uint8_t compactTimeWidth(const char* text) {
+  uint8_t width = 0;
+  while (*text != '\0') {
+    if (*text == '.') {
+      width += 4;
+    } else if (*text == ' ') {
+      width += 11;
+    } else if (*text >= '0' && *text <= '9') {
+      width += 10;
+      if (*(text + 1) >= '0' && *(text + 1) <= '9') {
+        width++;
+      }
+    }
+    text++;
+  }
+  return width;
+}
+
+int16_t compactDecimalOffset(const char* text) {
+  int16_t offset = 0;
+  while (*text != '\0') {
+    if (*text == '.') return offset + 1;
+    if (*text == ' ') {
+      offset += 11;
+    } else if (*text >= '0' && *text <= '9') {
+      offset += 10;
+      if (*(text + 1) >= '0' && *(text + 1) <= '9') offset++;
+    }
+    text++;
+  }
+  return 0;
+}
+
+void drawCompactTime(const char* text, int16_t x, int16_t y, uint16_t color) {
+  while (*text != '\0') {
+    if (*text == '.') {
+      matrix.fillRect(x + 1, y + 12, 2, 2, color);
+      x += 4;
+    } else if (*text == ' ') {
+      x += 11;
+    } else if (*text >= '0' && *text <= '9') {
+      const uint8_t* glyph = compactDigits[*text - '0'];
+      for (uint8_t row = 0; row < 7; row++) {
+        for (uint8_t column = 0; column < 5; column++) {
+          if (glyph[row] & (1 << (4 - column))) {
+            matrix.fillRect(x + column * 2, y + row * 2, 2, 2, color);
+          }
+        }
+      }
+      x += 10;
+      if (*(text + 1) >= '0' && *(text + 1) <= '9') x++;
+    }
+    text++;
+  }
+}
+
+void showMessage(const char* msg, const RgbColor& color) {
   matrix.fillScreen(0);
   matrix.setTextSize(2);
-  matrix.setTextColor(color);
+  matrix.setTextColor(toColor565(color));
   uint16_t w = textAdvanceWidth(msg, 2);
   matrix.setCursor((matrix.width() - w + 1) / 2, (matrix.height() - 7 * 2) / 2);
   matrix.print(msg);
@@ -75,21 +245,16 @@ void showRunning(uint8_t shotCount, float elapsed, bool flash, uint16_t frameCol
   char shotBuf[8];
   snprintf(shotBuf, sizeof(shotBuf), "#%u", shotCount);
   matrix.setTextSize(1);
-  matrix.setTextColor(matrix.color565(255, 255, 255));
+  matrix.setTextColor(toColor565(COLOR_COUNTER));
   uint16_t shotW = textAdvanceWidth(shotBuf, 1);
   matrix.setCursor((matrix.width() - shotW + 1) / 2, 2);
   matrix.print(shotBuf);
 
   char timeBuf[8];
-  snprintf(timeBuf, sizeof(timeBuf), "%.2f", elapsed);
-  matrix.setTextSize(2);
-  matrix.setTextColor(flash ? matrix.color565(255, 0, 0) : matrix.color565(0, 255, 0));
-  uint16_t timeW = textAdvanceWidth(timeBuf, 2);
-  int16_t timeX = (matrix.width() - timeW + 1) / 2;
-  // Visual nudge: two-digit-second times (20.00-99.99) look off-center by 1px otherwise.
-  if (elapsed >= 20.0f && elapsed < 100.0f) timeX += 1;
-  matrix.setCursor(timeX, 14);
-  matrix.print(timeBuf);
+  snprintf(timeBuf, sizeof(timeBuf), "%6.2f", elapsed);
+  uint16_t timeW = compactTimeWidth(timeBuf);
+  int16_t timeX = matrix.width() - timeW - 4;
+  drawCompactTime(timeBuf, timeX, 14, toColor565(flash ? COLOR_TIME_FLASH : COLOR_TIME));
 
   if (frameColor != 0) {
     for (uint8_t i = 0; i < borderWidth; i++) {
@@ -103,16 +268,18 @@ void showRunning(uint8_t shotCount, float elapsed, bool flash, uint16_t frameCol
 void showCountdown(float remaining) {
   matrix.fillScreen(0);
   matrix.setTextSize(1);
-  matrix.setTextColor(matrix.color565(255, 255, 255));
+  matrix.setTextColor(toColor565(COLOR_COUNTER));
   matrix.setCursor((matrix.width() - textAdvanceWidth("READY", 1) + 1) / 2, 2);
   matrix.print("READY");
 
   char timeBuf[8];
   snprintf(timeBuf, sizeof(timeBuf), "%.1f", remaining);
-  matrix.setTextSize(2);
-  matrix.setTextColor(matrix.color565(255, 255, 0));
-  matrix.setCursor((matrix.width() - textAdvanceWidth(timeBuf, 2) + 1) / 2, 14);
-  matrix.print(timeBuf);
+  matrix.setTextSize(1);
+  int16_t timerX = matrix.width() - compactTimeWidth("999.99") - 4;
+  int16_t timerDecimalX = timerX + compactDecimalOffset("999.99");
+  int16_t countdownX = timerDecimalX - compactDecimalOffset(timeBuf);
+  drawCompactTime(timeBuf, countdownX, 14,
+                  toColor565(COLOR_COUNTDOWN));
   matrix.show();
 }
 
@@ -126,10 +293,7 @@ void handleSpecialPieFrame(uint8_t* data, size_t length) {
     case MSG_TIMER_START:
       if (length >= 6) {
         Serial.printf("[BLE] TIMER START  start_count=%u\n", data[3]);
-        curShotCount   = 0;
-        curShotElapsed = 0.0f;
-        displayState   = DISP_RUNNING;
-        stateChanged   = true;
+        startRunningDisplay();
       }
       break;
     case MSG_SHOT_DETECTED:
@@ -137,15 +301,12 @@ void handleSpecialPieFrame(uint8_t* data, size_t length) {
         uint16_t seconds = (data[3] << 8) | data[4];
         float elapsed = seconds + data[5] / 100.0f;
         Serial.printf("[BLE] SHOT #%u  %.2fs  (start_count=%u)\n", data[6], elapsed, data[7]);
-        curShotCount   = data[6];
-        curShotElapsed = elapsed;
-        shotFlashUntil = millis() + 200;
+        updateShotDisplay(data[6], elapsed);
       }
       break;
     case MSG_TIMER_STOP:
       Serial.println("[BLE] TIMER STOP");
-      displayState = DISP_STOPPED;
-      stateChanged = true;
+      setDisplayState(DISP_STOPPED);
       break;
     default:
       Serial.printf("[BLE] unknown SpecialPie message type 0x%02X\n", data[2]);
@@ -162,33 +323,31 @@ void handleShootersGlobalFrame(uint8_t* data, size_t length) {
   switch (data[1]) {
     case 0x00:
       if (length >= 9) {
-        countdownDeciseconds = data[8];
-        countdownStartedAt = millis();
-        Serial.printf("[BLE] COUNTDOWN %.1fs\n", countdownDeciseconds / 10.0f);
-        displayState = DISP_COUNTDOWN;
-        stateChanged = true;
+        Serial.printf("[BLE] COUNTDOWN %.1fs\n", data[8] / 10.0f);
+        startCountdownDisplay(data[8]);
       }
       break;
     case 0x24:
       Serial.println("[BLE] TIMER START");
-      curShotCount = 0;
-      curShotElapsed = 0.0f;
-      displayState = DISP_RUNNING;
-      stateChanged = true;
+      startRunningDisplay();
       break;
     case 0x04:
       if (length >= 8 && !sgSecondarySubscribed) {
         uint16_t milliseconds = (data[4] << 8) | data[5];
-        curShotCount++;
-        curShotElapsed = milliseconds / 1000.0f;
-        shotFlashUntil = millis() + 200;
-        Serial.printf("[BLE] SHOT #%u  %.2fs\n", curShotCount, curShotElapsed);
+        float elapsed = milliseconds / 1000.0f;
+        uint32_t flashUntil = millis() + 200;
+        uint8_t shotCount;
+        portENTER_CRITICAL(&displayStateMutex);
+        shotCount = ++curShotCount;
+        curShotElapsed = elapsed;
+        shotFlashUntil = flashUntil;
+        portEXIT_CRITICAL(&displayStateMutex);
+        Serial.printf("[BLE] SHOT #%u  %.2fs\n", shotCount, elapsed);
       }
       break;
     case 0x01:
       Serial.println("[BLE] TIMER STOP");
-      displayState = DISP_STOPPED;
-      stateChanged = true;
+      setDisplayState(DISP_STOPPED);
       break;
     default:
       Serial.printf("[BLE] unknown Shooters Global message type 0x%02X\n", data[1]);
@@ -203,10 +362,9 @@ void handleShootersGlobalRichFrame(uint8_t* data, size_t length) {
   }
 
   uint16_t milliseconds = (data[10] << 8) | data[11];
-  curShotCount = data[7];
-  curShotElapsed = milliseconds / 1000.0f;
-  shotFlashUntil = millis() + 200;
-  Serial.printf("[BLE] SHOT #%u  %.2fs\n", curShotCount, curShotElapsed);
+  float elapsed = milliseconds / 1000.0f;
+  updateShotDisplay(data[7], elapsed);
+  Serial.printf("[BLE] SHOT #%u  %.2fs\n", data[7], elapsed);
 }
 
 void notifyCallback(NimBLERemoteCharacteristic* chr, uint8_t* data, size_t length, bool isNotify) {
@@ -227,23 +385,22 @@ class TimerClientCallbacks : public NimBLEClientCallbacks {
   void onDisconnect(NimBLEClient* client, int reason) override {
     Serial.printf("[BLE] disconnected from timer (reason=%d)\n", reason);
     timerConnected = false;
-    displayState   = DISP_IDLE;
-    stateChanged   = true;
+    setDisplayState(DISP_IDLE);
   }
 };
 
-bool connectToTimer(NimBLEAdvertisedDevice* device) {
+bool connectToTimer(const NimBLEAddress& address, uint8_t addressType, int rssi) {
   Serial.print("[BLE] connecting to ");
-  Serial.print(device->getAddress().toString().c_str());
-  Serial.printf(" (addr type=%d, rssi=%d)\n", device->getAddressType(), device->getRSSI());
+  Serial.print(address.toString().c_str());
+  Serial.printf(" (addr type=%d, rssi=%d)\n", addressType, rssi);
 
   timerClient = NimBLEDevice::createClient();
   timerClient->setClientCallbacks(new TimerClientCallbacks(), false);
+  timerClient->setConnectTimeout(DIRECT_CONNECT_TIMEOUT_MS);
 
-  if (!timerClient->connect(device)) {
+  if (!timerClient->connect(address)) {
     Serial.println("[BLE] connect() failed");
-    displayState = DISP_FAILED;
-    stateChanged = true;
+    setDisplayState(DISP_FAILED);
     return false;
   }
   Serial.println("[BLE] connect() succeeded");
@@ -251,8 +408,7 @@ bool connectToTimer(NimBLEAdvertisedDevice* device) {
   if (timerProtocol == TIMER_SHOOTERS_GLOBAL && !timerClient->secureConnection(60000)) {
     Serial.println("[BLE] pairing failed");
     timerClient->disconnect();
-    displayState = DISP_FAILED;
-    stateChanged = true;
+    setDisplayState(DISP_FAILED);
     return false;
   }
 
@@ -274,8 +430,7 @@ bool connectToTimer(NimBLEAdvertisedDevice* device) {
   if (eventsService == nullptr) {
     Serial.println("[BLE] events service not found");
     timerClient->disconnect();
-    displayState = DISP_FAILED;
-    stateChanged = true;
+    setDisplayState(DISP_FAILED);
     return false;
   }
 
@@ -283,8 +438,7 @@ bool connectToTimer(NimBLEAdvertisedDevice* device) {
   if (notifyChar == nullptr || !notifyChar->canNotify()) {
     Serial.println("[BLE] notify characteristic not found");
     timerClient->disconnect();
-    displayState = DISP_FAILED;
-    stateChanged = true;
+    setDisplayState(DISP_FAILED);
     return false;
   }
 
@@ -300,8 +454,8 @@ bool connectToTimer(NimBLEAdvertisedDevice* device) {
     }
   }
   Serial.println("[BLE] subscribed to shot timer events");
-  displayState = DISP_CONNECTED;
-  stateChanged = true;
+  saveTimer(address, addressType);
+  setDisplayState(DISP_CONNECTED);
   return true;
 }
 
@@ -326,8 +480,7 @@ class TimerScanCallbacks : public NimBLEScanCallbacks {
 void startTimerScan() {
   Serial.println("[BLE] scanning for shot timer...");
   connectInProgress = true;
-  displayState = DISP_SCANNING;
-  stateChanged = true;
+  setDisplayState(DISP_SCANNING);
   NimBLEScan* scan = NimBLEDevice::getScan();
   scan->setScanCallbacks(new TimerScanCallbacks());
   scan->setActiveScan(true);
@@ -351,10 +504,29 @@ void setup(void) {
 
   NimBLEDevice::init("shotDisp");
   NimBLEDevice::setSecurityAuth(true, false, true);
-  showMessage("IDLE", matrix.color565(0, 128, 255));
+  loadSavedTimer();
+  if (hasSavedTimer) {
+    Serial.printf("[BLE] trying saved timer %s\n", savedTimerAddress.c_str());
+    connectInProgress = true;
+    setDisplayState(DISP_SCANNING);
+    showMessage("SCAN", COLOR_SCANNING);
+    NimBLEAddress savedAddress(savedTimerAddress.c_str(), savedTimerAddressType);
+    timerConnected = connectToTimer(savedAddress, savedTimerAddressType, 0);
+    connectInProgress = false;
+  } else {
+    showMessage("IDLE", COLOR_IDLE);
+  }
 }
 
 void loop(void) {
+  if (DEBUG_FONT_PREVIEW) {
+    static const float previewTimes[] = {1.03f, 45.67f, 892.19f};
+    uint8_t previewIndex = (millis() / 1000) % 3;
+    showRunning(previewIndex + 1, previewTimes[previewIndex], false);
+    delay(20);
+    return;
+  }
+
   static bool lastButtonState = HIGH;
   bool buttonState = digitalRead(PIN_BUTTON_UP);
 
@@ -365,33 +537,34 @@ void loop(void) {
   lastButtonState = buttonState;
 
   if (pendingDevice != nullptr) {
-    timerConnected = connectToTimer(pendingDevice);
+    timerConnected = connectToTimer(
+      pendingDevice->getAddress(), pendingDevice->getAddressType(), pendingDevice->getRSSI());
     delete pendingDevice;
     pendingDevice = nullptr;
     connectInProgress = false;
   }
 
-  if (displayState == DISP_RUNNING) {
+  DisplaySnapshot display = takeDisplaySnapshot();
+  if (display.state == DISP_RUNNING) {
     // Only device-reported seconds/shot number are shown; no local clock,
     // since the timer's start-delay countdown would desync a millis()-based one.
-    showRunning(curShotCount, curShotElapsed, millis() < shotFlashUntil);
-  } else if (displayState == DISP_COUNTDOWN) {
-    float elapsed = (millis() - countdownStartedAt) / 1000.0f;
-    float remaining = countdownDeciseconds / 10.0f - elapsed;
+    showRunning(display.shotCount, display.shotElapsed, millis() < display.flashUntil);
+  } else if (display.state == DISP_COUNTDOWN) {
+    float elapsed = (millis() - display.countdownStartedAt) / 1000.0f;
+    float remaining = display.countdownDeciseconds / 10.0f - elapsed;
     showCountdown(remaining > 0.0f ? remaining : 0.0f);
-  } else if (stateChanged) {
-    switch (displayState) {
-      case DISP_IDLE:      showMessage("IDLE", matrix.color565(0, 128, 255)); break;
-      case DISP_SCANNING:  showMessage("SCAN", matrix.color565(255, 255, 0)); break;
-      case DISP_CONNECTED: showMessage("CONN", matrix.color565(0, 255, 0));   break;
-      case DISP_FAILED:    showMessage("FAIL", matrix.color565(255, 0, 0));   break;
+  } else if (display.changed) {
+    switch (display.state) {
+      case DISP_IDLE:      showMessage("IDLE", COLOR_IDLE); break;
+      case DISP_SCANNING:  showMessage("SCAN", COLOR_SCANNING); break;
+      case DISP_CONNECTED: showMessage("CONN", COLOR_CONNECTED); break;
+      case DISP_FAILED:    showMessage("FAIL", COLOR_FAILED); break;
       case DISP_STOPPED:
         // Keep the last running frame as-is, just add a red border.
-        showRunning(curShotCount, curShotElapsed, false, matrix.color565(255, 0, 0));
+        showRunning(display.shotCount, display.shotElapsed, false, toColor565(COLOR_STOPPED_BORDER));
         break;
       default: break;
     }
-    stateChanged = false;
   }
 
   delay(20); // simple debounce

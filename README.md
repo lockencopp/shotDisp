@@ -1,8 +1,9 @@
 # shotDisp
 
 `shotDisp` is a Bluetooth Low Energy shot-timer display for an Adafruit
-MatrixPortal S3 and a 64 x 32 HUB75 RGB LED matrix. It automatically scans for
-a supported timer, then displays shot count and elapsed time on the matrix.
+MatrixPortal S3 and a 64 x 32 HUB75 RGB LED matrix. It reconnects to its last
+supported timer at startup, or scans for a timer when requested, then displays
+shot count and elapsed time on the matrix.
 
 Supported timers:
 
@@ -14,8 +15,9 @@ The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 ## Features
 
 - Scan for supported BLE shot timers with the MatrixPortal S3 `UP` button.
+- Save the last successful timer address and try it for 3 seconds at startup.
 - Display connection, scan, failure, running, and stopped states.
-- Display timer-reported shot count and elapsed time.
+- Display timer-reported shot count and elapsed time in a compact numeric font.
 - Flash elapsed time red for 200 ms after each detected shot.
 - Show a red border around the final result when timer stops.
 - Decode Shooters Global armed/countdown packets and show remaining countdown.
@@ -76,17 +78,19 @@ and required libraries. It uses pioarduino's Espressif32 platform release.
 ## Use
 
 1. Power MatrixPortal and timer.
-2. Matrix shows `IDLE`.
-3. Press MatrixPortal `UP` button once.
-4. Matrix shows `SCAN` for up to 10 seconds.
-5. Turn on supported timer and ensure it advertises over BLE.
-6. On connection, matrix shows `CONN`.
-7. Start timer normally. Matrix switches to run display when timer starts.
+2. If a timer was connected before, MatrixPortal shows `SCAN` and tries its
+   saved address for 3 seconds.
+3. On successful connection, matrix shows `CONN`.
+4. If no saved timer exists, matrix shows `IDLE`. If saved connection fails,
+   matrix shows `FAIL`.
+5. Press MatrixPortal `UP` to scan for a supported timer for up to 10 seconds.
+6. Start timer normally. Matrix switches to run display when timer starts.
 
 During a run, display has two lines:
 
 - Top: shot number, for example `#3`.
-- Bottom: elapsed shot time, for example `12.45`.
+- Bottom: elapsed shot time, for example `12.45`. Its decimal point stays in
+   a fixed column; values support up to `999.99`.
 
 Elapsed time is device-reported. Firmware does not generate a local timer,
 which prevents drift from timer's real timing.
@@ -182,7 +186,7 @@ timer firmware version or investigating malformed frames.
 
 ### No timer found
 
-- Press `UP` only after firmware shows `IDLE`.
+- After `FAIL`, press `UP` to scan for a new timer.
 - Ensure timer is powered on and Bluetooth advertising is active.
 - Check advertised name starts with `SP M1A2` or `SG-SST`.
 - Keep timer close to MatrixPortal during scan.
