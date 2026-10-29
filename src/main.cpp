@@ -10,17 +10,69 @@ uint8_t clockPin   = 2;
 uint8_t latchPin   = 47;
 uint8_t oePin      = 14;
 
-Adafruit_Protomatter matrix(
-  64, 4, 1, rgbPins, 4, addrPins, clockPin, latchPin, oePin, false);
+// PANEL_MAPPING: 0 = native 1/16 scan, 1..4 = 1/8 scan group layouts (try each until text is correct)
+// PANEL_MIRROR_X: 1 = mirror x inside each 64 px group
+#ifndef PANEL_MAPPING
+#define PANEL_MAPPING 0
+#endif
+#ifndef PANEL_MIRROR_X
+#define PANEL_MIRROR_X 0
+#endif
+
+#if PANEL_MAPPING == 0
+#define PANEL_BUFFER_WIDTH 64
+#define PANEL_ADDR_LINES 4
+#else
+// 1/8 scan 64x32 is driven as a 128x16 panel
+#define PANEL_BUFFER_WIDTH 128
+#define PANEL_ADDR_LINES 3
+#endif
+
+Adafruit_Protomatter panel(
+  PANEL_BUFFER_WIDTH, 4, 1, rgbPins, PANEL_ADDR_LINES, addrPins, clockPin, latchPin, oePin, false);
+
+// Per 8-row group of the 64x32 image: bit1 = rows 8-15 of the 128x16 buffer, bit0 = right 64 columns.
+static const uint8_t SCAN_GROUP_MAP[][4] = {
+  {1, 0, 3, 2},
+  {0, 1, 2, 3},
+  {0, 2, 1, 3},
+  {1, 3, 0, 2},
+};
+
+class ScanMatrix : public Adafruit_GFX {
+public:
+  ScanMatrix() : Adafruit_GFX(64, 32) {}
+
+  ProtomatterStatus begin() { return panel.begin(); }
+  void show() { panel.show(); }
+  void fillScreen(uint16_t color) override { panel.fillScreen(color); }
+
+  static uint16_t color565(uint8_t r, uint8_t g, uint8_t b) {
+    return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
+  }
+
+  void drawPixel(int16_t x, int16_t y, uint16_t color) override {
+    if (x < 0 || x >= 64 || y < 0 || y >= 32) return;
+#if PANEL_MAPPING == 0
+    panel.drawPixel(x, y, color);
+#else
+    uint8_t slot = SCAN_GROUP_MAP[PANEL_MAPPING - 1][y >> 3];
+    int16_t px = PANEL_MIRROR_X ? 63 - x : x;
+    panel.drawPixel(px + ((slot & 1) ? 64 : 0), (y & 7) + ((slot & 2) ? 8 : 0), color);
+#endif
+  }
+};
+
+ScanMatrix matrix;
 
 struct RgbColor {
   uint8_t red;
-  uint8_t blue;
   uint8_t green;
+  uint8_t blue;
 };
 
 static const RgbColor COLOR_COUNTER        = {255, 255, 255};
-static const RgbColor COLOR_TIME           = {0, 255, 255};
+static const RgbColor COLOR_TIME           = {0, 255, 0};
 static const RgbColor COLOR_TIME_FLASH     = {255, 0, 0};
 static const RgbColor COLOR_COUNTDOWN      = {255, 255, 0};
 static const RgbColor COLOR_IDLE           = {0, 128, 255};
@@ -29,8 +81,26 @@ static const RgbColor COLOR_CONNECTED      = {0, 255, 0};
 static const RgbColor COLOR_FAILED         = {255, 0, 0};
 static const RgbColor COLOR_STOPPED_BORDER = {128, 0, 0};
 
+// PANEL_COLOR_ORDER: 0 = RGB, 1 = RBG, 2 = GRB, 3 = GBR, 4 = BRG, 5 = BGR (channel order the panel expects)
+#ifndef PANEL_COLOR_ORDER
+#define PANEL_COLOR_ORDER 1
+#endif
+
 uint16_t toColor565(const RgbColor& color) {
-  return matrix.color565(color.red, color.green, color.blue);
+  const uint8_t r = color.red, g = color.green, b = color.blue;
+#if PANEL_COLOR_ORDER == 0
+  return matrix.color565(r, g, b);
+#elif PANEL_COLOR_ORDER == 1
+  return matrix.color565(r, b, g);
+#elif PANEL_COLOR_ORDER == 2
+  return matrix.color565(g, r, b);
+#elif PANEL_COLOR_ORDER == 3
+  return matrix.color565(g, b, r);
+#elif PANEL_COLOR_ORDER == 4
+  return matrix.color565(b, r, g);
+#else
+  return matrix.color565(b, g, r);
+#endif
 }
 
 // SpecialPie SP M1A2 shot timer BLE protocol (see PROTOCOL.md)
@@ -47,6 +117,7 @@ static const NimBLEUUID UUID_SG_CHAR_NOTIFY("0000ffe1-0000-1000-8000-00805f9b34f
 static const NimBLEUUID UUID_SG_SERVICE_RICH_EVENTS("7520ffff-14d2-4cda-8b6b-697c554c9311");
 static const NimBLEUUID UUID_SG_CHAR_RICH_NOTIFY("75200001-14d2-4cda-8b6b-697c554c9311");
 static const uint32_t DIRECT_CONNECT_TIMEOUT_MS = 3000;
+static const uint16_t MAX_STATIC_COUNTDOWN_SECONDS = 999;
 
 static const uint8_t MSG_TIMER_START   = 0x34;
 static const uint8_t MSG_SHOT_DETECTED = 0x36;
@@ -81,15 +152,16 @@ void saveTimer(const NimBLEAddress& address, uint8_t addressType) {
   timerPreferences.putUChar("timerProto", static_cast<uint8_t>(timerProtocol));
 }
 
-enum DisplayState { DISP_IDLE, DISP_SCANNING, DISP_CONNECTED, DISP_FAILED, DISP_COUNTDOWN, DISP_RUNNING, DISP_STOPPED };
+enum DisplayState { DISP_IDLE, DISP_SCANNING, DISP_CONNECTED, DISP_FAILED, DISP_COUNTDOWN, DISP_STATIC_COUNTDOWN, DISP_RUNNING, DISP_STOPPED };
 
 DisplayState displayState = DISP_IDLE;
 bool stateChanged = true;
 uint8_t curShotCount = 0;
 float curShotElapsed = 0.0f;
 uint32_t shotFlashUntil = 0;
-uint8_t countdownDeciseconds = 0;
+uint16_t countdownDeciseconds = 0;
 uint32_t countdownStartedAt = 0;
+uint16_t staticCountdownSeconds = 0;
 portMUX_TYPE displayStateMutex = portMUX_INITIALIZER_UNLOCKED;
 
 struct DisplaySnapshot {
@@ -98,8 +170,9 @@ struct DisplaySnapshot {
   uint8_t shotCount;
   float shotElapsed;
   uint32_t flashUntil;
-  uint8_t countdownDeciseconds;
+  uint16_t countdownDeciseconds;
   uint32_t countdownStartedAt;
+  uint16_t staticCountdownSeconds;
 };
 
 void setDisplayState(DisplayState state) {
@@ -124,12 +197,13 @@ uint8_t updateShotDisplay(uint8_t shotCount, float elapsed) {
   curShotCount = shotCount;
   curShotElapsed = elapsed;
   shotFlashUntil = flashUntil;
+  displayState = DISP_RUNNING;
   uint8_t updatedShotCount = curShotCount;
   portEXIT_CRITICAL(&displayStateMutex);
   return updatedShotCount;
 }
 
-void startCountdownDisplay(uint8_t deciseconds) {
+void startCountdownDisplay(uint16_t deciseconds) {
   uint32_t startedAt = millis();
   portENTER_CRITICAL(&displayStateMutex);
   countdownDeciseconds = deciseconds;
@@ -139,11 +213,39 @@ void startCountdownDisplay(uint8_t deciseconds) {
   portEXIT_CRITICAL(&displayStateMutex);
 }
 
+void startSpecialPieTimerDisplay() {
+  uint32_t startedAt = millis();
+  portENTER_CRITICAL(&displayStateMutex);
+  curShotCount = 0;
+  curShotElapsed = 0.0f;
+  if (staticCountdownSeconds > 0) {
+    countdownDeciseconds = staticCountdownSeconds * 10;
+    countdownStartedAt = startedAt;
+    displayState = DISP_COUNTDOWN;
+  } else {
+    displayState = DISP_RUNNING;
+  }
+  stateChanged = true;
+  portEXIT_CRITICAL(&displayStateMutex);
+}
+
+void adjustStaticCountdown(int16_t delta) {
+  portENTER_CRITICAL(&displayStateMutex);
+  if (delta > 0 && staticCountdownSeconds < MAX_STATIC_COUNTDOWN_SECONDS) {
+    staticCountdownSeconds++;
+  } else if (delta < 0 && staticCountdownSeconds > 0) {
+    staticCountdownSeconds--;
+  }
+  displayState = staticCountdownSeconds == 0 ? DISP_CONNECTED : DISP_STATIC_COUNTDOWN;
+  stateChanged = true;
+  portEXIT_CRITICAL(&displayStateMutex);
+}
+
 DisplaySnapshot takeDisplaySnapshot() {
   portENTER_CRITICAL(&displayStateMutex);
   DisplaySnapshot snapshot = {
     displayState, stateChanged, curShotCount, curShotElapsed, shotFlashUntil,
-    countdownDeciseconds, countdownStartedAt
+    countdownDeciseconds, countdownStartedAt, staticCountdownSeconds
   };
   if (displayState != DISP_RUNNING && displayState != DISP_COUNTDOWN) stateChanged = false;
   portEXIT_CRITICAL(&displayStateMutex);
@@ -293,7 +395,7 @@ void handleSpecialPieFrame(uint8_t* data, size_t length) {
     case MSG_TIMER_START:
       if (length >= 6) {
         Serial.printf("[BLE] TIMER START  start_count=%u\n", data[3]);
-        startRunningDisplay();
+        startSpecialPieTimerDisplay();
       }
       break;
     case MSG_SHOT_DETECTED:
@@ -491,6 +593,7 @@ void setup(void) {
   Serial.begin(115200);
 
   pinMode(PIN_BUTTON_UP, INPUT_PULLUP);
+  pinMode(PIN_BUTTON_DOWN, INPUT_PULLUP);
 
   // Initialize matrix...
   ProtomatterStatus status = matrix.begin();
@@ -528,13 +631,23 @@ void loop(void) {
   }
 
   static bool lastButtonState = HIGH;
+  static bool lastDownButtonState = HIGH;
   bool buttonState = digitalRead(PIN_BUTTON_UP);
+  bool downButtonState = digitalRead(PIN_BUTTON_DOWN);
 
   if (lastButtonState == HIGH && buttonState == LOW && !timerConnected && !connectInProgress) {
     Serial.println("[BTN] Up pressed, starting BLE scan");
     startTimerScan();
+  } else if (lastButtonState == HIGH && buttonState == LOW && timerConnected &&
+             timerProtocol == TIMER_SPECIALPIE) {
+    adjustStaticCountdown(1);
+  }
+  if (lastDownButtonState == HIGH && downButtonState == LOW && timerConnected &&
+      timerProtocol == TIMER_SPECIALPIE) {
+    adjustStaticCountdown(-1);
   }
   lastButtonState = buttonState;
+  lastDownButtonState = downButtonState;
 
   if (pendingDevice != nullptr) {
     timerConnected = connectToTimer(
@@ -549,6 +662,8 @@ void loop(void) {
     // Only device-reported seconds/shot number are shown; no local clock,
     // since the timer's start-delay countdown would desync a millis()-based one.
     showRunning(display.shotCount, display.shotElapsed, millis() < display.flashUntil);
+  } else if (display.state == DISP_STATIC_COUNTDOWN) {
+    showCountdown(display.staticCountdownSeconds);
   } else if (display.state == DISP_COUNTDOWN) {
     float elapsed = (millis() - display.countdownStartedAt) / 1000.0f;
     float remaining = display.countdownDeciseconds / 10.0f - elapsed;

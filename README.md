@@ -18,6 +18,7 @@ The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 - Save the last successful timer address and try it for 3 seconds at startup.
 - Display connection, scan, failure, running, and stopped states.
 - Display timer-reported shot count and elapsed time in a compact numeric font.
+- Configure a static SpecialPie countdown with MatrixPortal `UP` and `DOWN`.
 - Flash elapsed time red for 200 ms after each detected shot.
 - Show a red border around the final result when timer stops.
 - Decode Shooters Global armed/countdown packets and show remaining countdown.
@@ -29,11 +30,13 @@ The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 Required hardware:
 
 - Adafruit MatrixPortal S3.
-- 64 x 32 HUB75 RGB LED matrix with 1:4 scan rate.
+- 64 x 32 HUB75 RGB LED matrix, 1/16 scan (default) or 1/8 scan (see
+  [Panel configuration](#panel-configuration)).
 - USB cable for power, upload, and serial monitoring.
 - Supported Bluetooth LE shot timer.
 
-Firmware uses MatrixPortal S3's built-in `PIN_BUTTON_UP` for scanning. The
+Firmware uses MatrixPortal S3's built-in `UP` button for scanning and its
+`UP` and `DOWN` buttons to configure a connected SpecialPie countdown. The
 matrix pin assignments are defined in [src/main.cpp](src/main.cpp) and match
 the MatrixPortal S3 wiring:
 
@@ -86,6 +89,12 @@ and required libraries. It uses pioarduino's Espressif32 platform release.
 5. Press MatrixPortal `UP` to scan for a supported timer for up to 10 seconds.
 6. Start timer normally. Matrix switches to run display when timer starts.
 
+With a connected SpecialPie timer, press `UP` or `DOWN` to change the static
+countdown in one-second increments. The display shows `READY` and configured
+time. When SpecialPie sends its timer-start notification, the display starts
+the configured local countdown. At `0`, it returns to `CONN` and no countdown
+is shown.
+
 During a run, display has two lines:
 
 - Top: shot number, for example `#3`.
@@ -105,7 +114,7 @@ disconnect, matrix returns to `IDLE`.
 | `IDLE` | Blue | Ready to scan. |
 | `SCAN` | Yellow | Searching for supported timer. |
 | `CONN` | Green | Connected; waiting for timer event. |
-| `READY` plus time | Yellow | Shooters Global countdown active. |
+| `READY` plus time | Yellow | Shooters Global countdown active or configured SpecialPie countdown. |
 | Shot/time | Green | Timer running. |
 | Shot/time | Red flash | New shot received. |
 | Red border | Red | Timer stopped. |
@@ -182,6 +191,32 @@ All BLE events are printed to serial at 115200 baud. Expected messages include:
 Raw notification bytes are also logged. Use these logs when validating a new
 timer firmware version or investigating malformed frames.
 
+## Panel configuration
+
+Panels differ in scan type and color channel order. Set these defines in
+`build_flags` in `platformio.ini`:
+
+| Define | Default | Values |
+| --- | --- | --- |
+| `PANEL_MAPPING` | `0` | `0` = 1/16 scan. `1`-`4` = 1/8 scan group layouts. |
+| `PANEL_MIRROR_X` | `0` | `1` mirrors x inside each 64 px group (1/8 scan only). |
+| `PANEL_COLOR_ORDER` | `1` | Channel order the panel expects: `0` RGB, `1` RBG, `2` GRB, `3` GBR, `4` BRG, `5` BGR. |
+
+A 1/8 scan panel is driven as a 128 x 16 panel with 3 address lines, and a
+wrapper remaps the 64 x 32 image onto it. The E address jumper on the
+MatrixPortal S3 does not matter for 1/8 scan. If text is scrambled, try
+`PANEL_MAPPING` 1 to 4, then repeat with `PANEL_MIRROR_X=1`. If colors are
+wrong, try other `PANEL_COLOR_ORDER` values.
+
+Example for a 1/8 scan panel with RGB order:
+
+```ini
+build_flags =
+	-DPANEL_MAPPING=1
+	-DPANEL_MIRROR_X=0
+	-DPANEL_COLOR_ORDER=0
+```
+
 ## Troubleshooting
 
 ### No timer found
@@ -233,7 +268,8 @@ shotDisp/
 
 - Scan stops after first matching advertised timer.
 - Only one timer can be connected at once.
-- Countdown display is available only for Shooters Global armed packets.
+- SpecialPie countdown is locally timed from its timer-start notification,
+   because SpecialPie does not transmit countdown events.
 - Countdown reflects receipt time of armed packet; BLE transport latency can
   cause a small visual offset from timer's physical countdown.
 - No timer settings are configured over BLE.
