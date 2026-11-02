@@ -9,6 +9,7 @@ Supported timers:
 
 - SpecialPie SP M1A2, advertised as `SP M1A2...`
 - Shooters Global timers, advertised as `SG-SST...`
+- Double Alpha Academy EDGE timers, advertised as `EDGE` plus six digits
 
 The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 
@@ -18,12 +19,14 @@ The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 - Save the last successful timer address and try it for 3 seconds at startup.
 - Display connection, scan, failure, running, and stopped states.
 - Display timer-reported shot count and elapsed time in a compact numeric font.
-- Configure a static SpecialPie countdown with MatrixPortal `UP` and `DOWN`.
+- Configure a static SpecialPie or EDGE countdown with MatrixPortal `UP` and `DOWN`.
 - Flash elapsed time red for 200 ms after each detected shot.
 - Show a red border around the final result when timer stops.
 - Decode Shooters Global armed/countdown packets and show remaining countdown.
 - Subscribe to Shooters Global rich event stream when available, which provides
   timer shot count directly.
+- Initialize Double Alpha EDGE event streaming with its required hello and
+   periodic status poll.
 
 ## Hardware
 
@@ -36,7 +39,7 @@ Required hardware:
 - Supported Bluetooth LE shot timer.
 
 Firmware uses MatrixPortal S3's built-in `UP` button for scanning and its
-`UP` and `DOWN` buttons to configure a connected SpecialPie countdown. The
+`UP` and `DOWN` buttons to configure a connected SpecialPie or EDGE countdown. The
 matrix pin assignments are defined in [src/main.cpp](src/main.cpp) and match
 the MatrixPortal S3 wiring:
 
@@ -89,11 +92,12 @@ and required libraries. It uses pioarduino's Espressif32 platform release.
 5. Press MatrixPortal `UP` to scan for a supported timer for up to 10 seconds.
 6. Start timer normally. Matrix switches to run display when timer starts.
 
-With a connected SpecialPie timer, press `UP` or `DOWN` to change the static
-countdown in one-second increments. The display shows `READY` and configured
-time. When SpecialPie sends its timer-start notification, the display starts
-the configured local countdown. At `0`, it returns to `CONN` and no countdown
-is shown.
+With a connected SpecialPie or EDGE timer, press `UP` or `DOWN` to change the
+static countdown in one-second increments. The display shows `READY` and
+configured time. When the timer reports start (SpecialPie start message, EDGE
+ARMED event), the display starts the configured local countdown. EDGE switches
+to the run display at its GO event. At `0` the countdown stays at `0.0`; no
+countdown is shown when the configured value is `0`.
 
 During a run, display has two lines:
 
@@ -173,6 +177,36 @@ Decoded primary events:
 
 Rich `0x04` events provide 1-based shot count and elapsed milliseconds.
 
+### Double Alpha Academy EDGE
+
+Firmware scans for advertised names beginning with `EDGE`; the timer does not
+require pairing. It requests BLE MTU 517 before connection, subscribes with
+indications enabled, sends the required hello, and polls timer status every
+1.5 seconds. Although the characteristic advertises indications, EDGE sends
+event data as notifications; NimBLE receives these through the indication
+subscription.
+
+| Service | Characteristic | Purpose |
+| --- | --- | --- |
+| `0x8018` | `0x8022` | CRC-protected requests, replies, and event stream |
+
+All outgoing requests use CRC-16/XMODEM, with low CRC byte first. Firmware
+sends `20 70 01 0b` as the hello request and `15` for status polls. It does
+not send remote control commands or settings writes.
+
+Decoded unsolicited `0x1f` events:
+
+| Event | Meaning | Display action |
+| --- | --- | --- |
+| ARMED (`0x01`) | Timer starts its delay | Start configured local countdown, as for SpecialPie. Ignored within 1 s after STOP, when the timer sends ARMED for the next string. |
+| GO (`0x02`) | Start beep | Reset shots/time; show run display. |
+| STOP (`0x05`) | String ended | Preserve result; draw red border. |
+| Shot time (`0x05` TLV) | Centiseconds since GO | Update shot count and elapsed time. |
+
+EDGE does not transmit selected delay before GO. Like SpecialPie, set the
+countdown manually with `UP` and `DOWN` to match the timer's delay. GO always
+ends the countdown and starts the running display.
+
 ## Serial diagnostics
 
 All BLE events are printed to serial at 115200 baud. Expected messages include:
@@ -224,6 +258,7 @@ build_flags =
 - After `FAIL`, press `UP` to scan for a new timer.
 - Ensure timer is powered on and Bluetooth advertising is active.
 - Check advertised name starts with `SP M1A2` or `SG-SST`.
+- Check advertised name starts with `EDGE` plus six digits for Double Alpha.
 - Keep timer close to MatrixPortal during scan.
 - Watch serial output to verify scan starts and device is discovered.
 
@@ -270,6 +305,8 @@ shotDisp/
 - Only one timer can be connected at once.
 - SpecialPie countdown is locally timed from its timer-start notification,
    because SpecialPie does not transmit countdown events.
+- Double Alpha EDGE does not report its selected delay before GO. Set the
+  countdown manually; for random delay it cannot be exact.
 - Countdown reflects receipt time of armed packet; BLE transport latency can
   cause a small visual offset from timer's physical countdown.
 - No timer settings are configured over BLE.
@@ -286,5 +323,6 @@ platformio run
 ```
 
 Keep protocol decoding changes isolated in `handleSpecialPieFrame`,
-`handleShootersGlobalFrame`, and `handleShootersGlobalRichFrame` in
+`handleShootersGlobalFrame`, `handleShootersGlobalRichFrame`, and
+`handleDoubleAlphaFrame` in
 [src/main.cpp](src/main.cpp). Build firmware before upload.

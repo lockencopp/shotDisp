@@ -116,7 +116,13 @@ static const NimBLEUUID UUID_SG_SERVICE_EVENTS("0000ffe0-0000-1000-8000-00805f9b
 static const NimBLEUUID UUID_SG_CHAR_NOTIFY("0000ffe1-0000-1000-8000-00805f9b34fb");
 static const NimBLEUUID UUID_SG_SERVICE_RICH_EVENTS("7520ffff-14d2-4cda-8b6b-697c554c9311");
 static const NimBLEUUID UUID_SG_CHAR_RICH_NOTIFY("75200001-14d2-4cda-8b6b-697c554c9311");
+// Double Alpha Academy EDGE shot timer BLE protocol (see PROTOCOL_DoubleAlpha.md)
+static const char*      DOUBLE_ALPHA_NAME_PREFIX = "EDGE";
+static const NimBLEUUID UUID_DA_SERVICE_EVENTS((uint16_t)0x8018);
+static const NimBLEUUID UUID_DA_CHAR_EVENTS((uint16_t)0x8022);
 static const uint32_t DIRECT_CONNECT_TIMEOUT_MS = 3000;
+static const uint32_t DOUBLE_ALPHA_POLL_INTERVAL_MS = 1500;
+static const uint32_t DOUBLE_ALPHA_POST_STOP_ARMED_CS = 100;
 static const uint16_t MAX_STATIC_COUNTDOWN_SECONDS = 999;
 
 static const uint8_t MSG_TIMER_START   = 0x34;
@@ -128,8 +134,10 @@ bool                     timerConnected    = false;
 bool                     connectInProgress = false;
 NimBLEAdvertisedDevice*  pendingDevice     = nullptr;
 bool                     sgSecondarySubscribed = false;
+NimBLERemoteCharacteristic* doubleAlphaEventChar = nullptr;
+uint32_t doubleAlphaLastPollAt = 0;
 
-enum TimerProtocol { TIMER_SPECIALPIE, TIMER_SHOOTERS_GLOBAL };
+enum TimerProtocol { TIMER_SPECIALPIE, TIMER_SHOOTERS_GLOBAL, TIMER_DOUBLE_ALPHA };
 TimerProtocol timerProtocol = TIMER_SPECIALPIE;
 
 Preferences timerPreferences;
@@ -142,7 +150,7 @@ void loadSavedTimer() {
   savedTimerAddress = timerPreferences.getString("timerMac", "");
   uint8_t savedProtocol = timerPreferences.getUChar("timerProto", TIMER_SPECIALPIE);
   savedTimerAddressType = timerPreferences.getUChar("timerType", BLE_ADDR_PUBLIC);
-  hasSavedTimer = savedTimerAddress.length() > 0 && savedProtocol <= TIMER_SHOOTERS_GLOBAL;
+  hasSavedTimer = savedTimerAddress.length() > 0 && savedProtocol <= TIMER_DOUBLE_ALPHA;
   if (hasSavedTimer) timerProtocol = static_cast<TimerProtocol>(savedProtocol);
 }
 
@@ -469,6 +477,99 @@ void handleShootersGlobalRichFrame(uint8_t* data, size_t length) {
   Serial.printf("[BLE] SHOT #%u  %.2fs\n", data[7], elapsed);
 }
 
+uint16_t crc16Xmodem(const uint8_t* data, size_t length) {
+  uint16_t crc = 0;
+  while (length-- > 0) {
+    crc ^= static_cast<uint16_t>(*data++) << 8;
+    for (uint8_t bit = 0; bit < 8; bit++) {
+      crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
+    }
+  }
+  return crc;
+}
+
+bool sendDoubleAlphaRequest(const uint8_t* request, size_t length) {
+  if (doubleAlphaEventChar == nullptr) return false;
+  uint8_t frame[20];
+  if (length + 2 > sizeof(frame)) return false;
+  memcpy(frame, request, length);
+  uint16_t crc = crc16Xmodem(frame, length);
+  frame[length] = crc & 0xFF;
+  frame[length + 1] = crc >> 8;
+  return doubleAlphaEventChar->writeValue(frame, length + 2, true);
+}
+
+uint32_t readLittleEndian(const uint8_t* data, size_t length) {
+  uint32_t value = 0;
+  for (size_t index = 0; index < length && index < sizeof(value); index++) {
+    value |= static_cast<uint32_t>(data[index]) << (index * 8);
+  }
+  return value;
+}
+
+void handleDoubleAlphaFrame(uint8_t* data, size_t length) {
+  if (length < 3) {
+    Serial.println("[BLE] malformed Double Alpha frame, ignoring");
+    return;
+  }
+
+  size_t offset = 1;
+  size_t payloadEnd = length - 2;
+  uint8_t eventId = 0;
+  uint32_t eventUptime = 0;
+  uint8_t shotCount = 0;
+  float shotElapsed = 0.0f;
+  bool hasSessionEvent = false;
+  bool hasShotEvent = false;
+
+  while (offset + 2 <= payloadEnd) {
+    uint8_t tag = data[offset++];
+    uint8_t valueLength = data[offset++];
+    if (offset + valueLength > payloadEnd) {
+      Serial.println("[BLE] malformed Double Alpha TLV, ignoring");
+      return;
+    }
+    const uint8_t* value = data + offset;
+    if (data[0] == 0x1F && tag == 0x0D && valueLength >= 9) {
+      eventId = value[0];
+      eventUptime = readLittleEndian(value + 1, 4);
+      shotCount = static_cast<uint8_t>(readLittleEndian(value + 7, 2));
+      hasSessionEvent = true;
+    } else if (data[0] == 0x1F && tag == 0x01 && valueLength > 0) {
+      shotCount = static_cast<uint8_t>(readLittleEndian(value, valueLength));
+    } else if (data[0] == 0x1F && tag == 0x05 && valueLength >= 3) {
+      shotElapsed = readLittleEndian(value, 3) / 100.0f;
+      hasShotEvent = true;
+    }
+    offset += valueLength;
+  }
+
+  if (hasSessionEvent) {
+    static bool hasStopUptime = false;
+    static uint32_t stopUptime = 0;
+    if (eventId == 0x01) {
+      // The timer also sends ARMED right after STOP for the next string; that is not a start.
+      if (hasStopUptime && eventUptime - stopUptime <= DOUBLE_ALPHA_POST_STOP_ARMED_CS) {
+        Serial.println("[BLE] ARMED after STOP, ignoring");
+      } else {
+        Serial.println("[BLE] TIMER ARMED");
+        startSpecialPieTimerDisplay();
+      }
+    } else if (eventId == 0x02) {
+      Serial.println("[BLE] TIMER START");
+      startRunningDisplay();
+    } else if (eventId == 0x05) {
+      Serial.printf("[BLE] TIMER STOP  shots=%u\n", shotCount);
+      hasStopUptime = true;
+      stopUptime = eventUptime;
+      setDisplayState(DISP_STOPPED);
+    }
+  } else if (hasShotEvent) {
+    Serial.printf("[BLE] SHOT #%u  %.2fs\n", shotCount, shotElapsed);
+    updateShotDisplay(shotCount, shotElapsed);
+  }
+}
+
 void notifyCallback(NimBLERemoteCharacteristic* chr, uint8_t* data, size_t length, bool isNotify) {
   Serial.print("[BLE] notify: ");
   for (size_t i = 0; i < length; i++) {
@@ -479,8 +580,10 @@ void notifyCallback(NimBLERemoteCharacteristic* chr, uint8_t* data, size_t lengt
   Serial.println();
 
   if (timerProtocol == TIMER_SPECIALPIE) handleSpecialPieFrame(data, length);
-  else if (data[0] == 0xFF) handleShootersGlobalFrame(data, length);
-  else handleShootersGlobalRichFrame(data, length);
+  else if (timerProtocol == TIMER_SHOOTERS_GLOBAL) {
+    if (data[0] == 0xFF) handleShootersGlobalFrame(data, length);
+    else handleShootersGlobalRichFrame(data, length);
+  } else handleDoubleAlphaFrame(data, length);
 }
 
 class TimerClientCallbacks : public NimBLEClientCallbacks {
@@ -525,9 +628,11 @@ bool connectToTimer(const NimBLEAddress& address, uint8_t addressType, int rssi)
   }
 
   NimBLEUUID eventsServiceUuid = timerProtocol == TIMER_SPECIALPIE
-    ? UUID_SPECIALPIE_SERVICE_EVENTS : UUID_SG_SERVICE_EVENTS;
+    ? UUID_SPECIALPIE_SERVICE_EVENTS
+    : timerProtocol == TIMER_SHOOTERS_GLOBAL ? UUID_SG_SERVICE_EVENTS : UUID_DA_SERVICE_EVENTS;
   NimBLEUUID notifyCharUuid = timerProtocol == TIMER_SPECIALPIE
-    ? UUID_SPECIALPIE_CHAR_NOTIFY : UUID_SG_CHAR_NOTIFY;
+    ? UUID_SPECIALPIE_CHAR_NOTIFY
+    : timerProtocol == TIMER_SHOOTERS_GLOBAL ? UUID_SG_CHAR_NOTIFY : UUID_DA_CHAR_EVENTS;
   NimBLERemoteService* eventsService = timerClient->getService(eventsServiceUuid);
   if (eventsService == nullptr) {
     Serial.println("[BLE] events service not found");
@@ -537,15 +642,25 @@ bool connectToTimer(const NimBLEAddress& address, uint8_t addressType, int rssi)
   }
 
   NimBLERemoteCharacteristic* notifyChar = eventsService->getCharacteristic(notifyCharUuid);
-  if (notifyChar == nullptr || !notifyChar->canNotify()) {
+  bool supportsEvents = timerProtocol == TIMER_DOUBLE_ALPHA ? notifyChar != nullptr && notifyChar->canIndicate()
+                                                              : notifyChar != nullptr && notifyChar->canNotify();
+  if (!supportsEvents) {
     Serial.println("[BLE] notify characteristic not found");
     timerClient->disconnect();
     setDisplayState(DISP_FAILED);
     return false;
   }
 
-  notifyChar->subscribe(true, notifyCallback);
+  bool subscribed = timerProtocol == TIMER_DOUBLE_ALPHA
+    ? notifyChar->subscribe(false, notifyCallback) : notifyChar->subscribe(true, notifyCallback);
+  if (!subscribed) {
+    Serial.println("[BLE] event subscription failed");
+    timerClient->disconnect();
+    setDisplayState(DISP_FAILED);
+    return false;
+  }
   sgSecondarySubscribed = false;
+  doubleAlphaEventChar = nullptr;
   if (timerProtocol == TIMER_SHOOTERS_GLOBAL) {
     NimBLERemoteService* richEventsService = timerClient->getService(UUID_SG_SERVICE_RICH_EVENTS);
     NimBLERemoteCharacteristic* richNotifyChar = richEventsService == nullptr
@@ -554,6 +669,17 @@ bool connectToTimer(const NimBLEAddress& address, uint8_t addressType, int rssi)
       sgSecondarySubscribed = richNotifyChar->subscribe(true, notifyCallback);
       Serial.printf("[BLE] rich shot stream %s\n", sgSecondarySubscribed ? "subscribed" : "unavailable");
     }
+  } else if (timerProtocol == TIMER_DOUBLE_ALPHA) {
+    doubleAlphaEventChar = notifyChar;
+    const uint8_t hello[] = {0x20, 0x70, 0x01, 0x0B};
+    if (!sendDoubleAlphaRequest(hello, sizeof(hello))) {
+      Serial.println("[BLE] Double Alpha hello failed");
+      timerClient->disconnect();
+      setDisplayState(DISP_FAILED);
+      return false;
+    }
+    doubleAlphaLastPollAt = 0;
+    Serial.println("[BLE] Double Alpha hello sent");
   }
   Serial.println("[BLE] subscribed to shot timer events");
   saveTimer(address, addressType);
@@ -567,6 +693,7 @@ class TimerScanCallbacks : public NimBLEScanCallbacks {
     String name(device->getName().c_str());
     if (name.indexOf(SPECIALPIE_NAME_PREFIX) >= 0) timerProtocol = TIMER_SPECIALPIE;
     else if (name.indexOf(SHOOTERS_GLOBAL_NAME_PREFIX) >= 0) timerProtocol = TIMER_SHOOTERS_GLOBAL;
+    else if (name.startsWith(DOUBLE_ALPHA_NAME_PREFIX)) timerProtocol = TIMER_DOUBLE_ALPHA;
     else return;
 
     Serial.print("[BLE] found timer: ");
@@ -606,6 +733,7 @@ void setup(void) {
   matrix.show();
 
   NimBLEDevice::init("shotDisp");
+  NimBLEDevice::setMTU(517);
   NimBLEDevice::setSecurityAuth(true, false, true);
   loadSavedTimer();
   if (hasSavedTimer) {
@@ -634,16 +762,17 @@ void loop(void) {
   static bool lastDownButtonState = HIGH;
   bool buttonState = digitalRead(PIN_BUTTON_UP);
   bool downButtonState = digitalRead(PIN_BUTTON_DOWN);
+  bool usesStaticCountdown = timerProtocol == TIMER_SPECIALPIE || timerProtocol == TIMER_DOUBLE_ALPHA;
 
   if (lastButtonState == HIGH && buttonState == LOW && !timerConnected && !connectInProgress) {
     Serial.println("[BTN] Up pressed, starting BLE scan");
     startTimerScan();
   } else if (lastButtonState == HIGH && buttonState == LOW && timerConnected &&
-             timerProtocol == TIMER_SPECIALPIE) {
+             usesStaticCountdown) {
     adjustStaticCountdown(1);
   }
   if (lastDownButtonState == HIGH && downButtonState == LOW && timerConnected &&
-      timerProtocol == TIMER_SPECIALPIE) {
+      usesStaticCountdown) {
     adjustStaticCountdown(-1);
   }
   lastButtonState = buttonState;
@@ -655,6 +784,14 @@ void loop(void) {
     delete pendingDevice;
     pendingDevice = nullptr;
     connectInProgress = false;
+  }
+
+  if (timerConnected && timerProtocol == TIMER_DOUBLE_ALPHA &&
+      millis() - doubleAlphaLastPollAt >= DOUBLE_ALPHA_POLL_INTERVAL_MS) {
+    const uint8_t statusPoll[] = {0x15};
+    if (sendDoubleAlphaRequest(statusPoll, sizeof(statusPoll))) {
+      doubleAlphaLastPollAt = millis();
+    }
   }
 
   DisplaySnapshot display = takeDisplaySnapshot();
