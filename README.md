@@ -78,8 +78,45 @@ exceed USB power capability at high brightness or bright full-screen content.
    platformio device monitor
    ```
 
-`platformio.ini` selects `adafruit_matrixportal_esp32s3`, Arduino framework,
-and required libraries. It uses pioarduino's Espressif32 platform release.
+`platformio.ini` defines two environments, Arduino framework, and required
+libraries. It uses pioarduino's Espressif32 platform release.
+
+| Environment | Hardware | Source |
+|---|---|---|
+| `adafruit_matrixportal_esp32s3` | Adafruit MatrixPortal S3 | [src/main.cpp](src/main.cpp) |
+| `custom_pcb_s3_n16r8` | Custom PCB, ESP32-S3-WROOM-1U-N16R8 | [src/main_custom.cpp](src/main_custom.cpp) |
+
+Select one with `-e`, for example `platformio run -e custom_pcb_s3_n16r8`.
+Each environment uses `build_src_filter` to exclude the other environment's
+`main` file.
+
+## Custom PCB
+
+[MatrixPortalS3_custom.net](MatrixPortalS3_custom.net) is the KiCad netlist of
+the custom board. Pin assignments in [src/main_custom.cpp](src/main_custom.cpp)
+are verified against it:
+
+```cpp
+uint8_t rgbPins[]  = {42, 41, 40, 38, 39, 37};  // R1, G1, B1, R2, G2, B2
+uint8_t addrPins[] = {36, 35, 45, 48, 21};      // A, B, C, D, E
+uint8_t clockPin   = 2;
+uint8_t latchPin   = 47;
+uint8_t oePin      = 14;
+// BTN_UP = GPIO6, BTN_DOWN = GPIO7
+```
+
+Notes:
+
+- GPIO35, 36 and 37 are octal PSRAM lines on the N16R8 module. The custom
+  board uses them for matrix signals, so PSRAM must stay disabled. The
+  environment sets `board_build.arduino.memory_type = qio_qspi` and does not
+  define `BOARD_HAS_PSRAM`. Firmware does not use PSRAM.
+- The environment sets 16 MB flash, `default_16MB.csv` partitions, and USB CDC
+  on boot (`ARDUINO_USB_MODE=1`, `ARDUINO_USB_CDC_ON_BOOT=1`).
+- `PIN_BUTTON_UP=6` and `PIN_BUTTON_DOWN=7` are passed as build flags.
+- GPIO45 is a strapping pin. It connects through level shifter U4.
+- `main_custom.cpp` is a copy of `main.cpp` with different pins. Apply logic
+  changes to both files.
 
 ## Use
 
@@ -291,9 +328,11 @@ Internet access is required for initial dependency installation.
 
 ```text
 shotDisp/
-├── platformio.ini       PlatformIO board, framework, libraries, monitor settings
+├── platformio.ini       PlatformIO environments, framework, libraries, monitor settings
+├── MatrixPortalS3_custom.net  KiCad netlist of custom PCB
 ├── src/
-│   └── main.cpp         Matrix rendering, BLE scan, connection, protocol decoding
+│   ├── main.cpp         MatrixPortal S3: matrix rendering, BLE scan, connection, protocol decoding
+│   └── main_custom.cpp  Custom PCB variant with its own pinout
 ├── include/             Optional project headers
 ├── lib/                 Optional private libraries
 └── test/                PlatformIO unit tests
