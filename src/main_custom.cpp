@@ -280,72 +280,94 @@ uint16_t textAdvanceWidth(const char* text, uint8_t size) {
   return strlen(text) * 6 * size;
 }
 
-static const uint8_t compactDigits[10][7] = {
-  {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E},
-  {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},
-  {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F},
-  {0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E},
-  {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02},
-  {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},
-  {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E},
-  {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},
-  {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E},
-  {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C}
+// Bitmap fonts: one bit per column per row, most significant bit leftmost.
+struct BitmapFont {
+  const uint16_t (*rows)[7];  // rows[glyph][row]; glyphs 0-9 are digits, 10 is '#'
+  uint8_t glyphCount;
+  uint8_t width;   // columns per glyph
+  uint8_t gap;     // unscaled px between neighbouring digits
+  uint8_t xScale;  // px per column
+  uint8_t yScale;  // px per row
 };
 
-uint8_t compactTimeWidth(const char* text) {
+// font1: old 5-column font, drawn 1:1 for the shot counter.
+static const uint16_t font1Digits[11][7] = {
+  {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E},  // 0
+  {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E},  // 1
+  {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F},  // 2
+  {0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E},  // 3
+  {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02},  // 4
+  {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E},  // 5
+  {0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E},  // 6
+  {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08},  // 7
+  {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E},  // 8
+  {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C},  // 9
+  {0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A}   // #
+};
+
+// font2: 9-column font with 2 px strokes and a slashed zero, drawn 1 px wide x 2 px tall for the timer.
+static const uint16_t font2Digits[10][7] = {
+  {0x0FE, 0x18F, 0x19B, 0x1B3, 0x1E3, 0x1C3, 0x0FE},  // 0
+  {0x018, 0x078, 0x018, 0x018, 0x018, 0x018, 0x07E},  // 1
+  {0x0FE, 0x183, 0x003, 0x01E, 0x078, 0x1C0, 0x1FF},  // 2
+  {0x0FE, 0x003, 0x003, 0x03E, 0x003, 0x003, 0x0FE},  // 3
+  {0x006, 0x01E, 0x066, 0x186, 0x1FF, 0x006, 0x006},  // 4
+  {0x1FF, 0x180, 0x1FE, 0x003, 0x003, 0x183, 0x0FE},  // 5
+  {0x0FE, 0x180, 0x180, 0x1FE, 0x183, 0x183, 0x0FE},  // 6
+  {0x1FF, 0x003, 0x006, 0x00C, 0x018, 0x030, 0x030},  // 7
+  {0x0FE, 0x183, 0x183, 0x0FE, 0x183, 0x183, 0x0FE},  // 8
+  {0x0FE, 0x183, 0x183, 0x0FF, 0x003, 0x003, 0x0FE}   // 9
+};
+
+static const BitmapFont FONT1 = {font1Digits, 11, 5, 1, 1, 1};
+static const BitmapFont FONT2 = {font2Digits, 10, 9, 2, 1, 2};
+
+static int8_t compactGlyphIndex(const BitmapFont& font, char value) {
+  int8_t index = -1;
+  if (value >= '0' && value <= '9') index = value - '0';
+  else if (value == '#') index = 10;
+  return index < font.glyphCount ? index : -1;
+}
+
+// Digits are separated by a gap; '.' and ' ' carry their own spacing.
+static uint8_t compactAdvance(const BitmapFont& font, const char* text) {
+  if (*text == '.') return 2 * font.yScale;
+  if (*text == ' ') return font.width * font.xScale + font.gap;
+  if (compactGlyphIndex(font, *text) < 0) return 0;
+  return font.width * font.xScale + (compactGlyphIndex(font, *(text + 1)) >= 0 ? font.gap : 0);
+}
+
+uint8_t compactTimeWidth(const BitmapFont& font, const char* text) {
   uint8_t width = 0;
-  while (*text != '\0') {
-    if (*text == '.') {
-      width += 4;
-    } else if (*text == ' ') {
-      width += 11;
-    } else if (*text >= '0' && *text <= '9') {
-      width += 10;
-      if (*(text + 1) >= '0' && *(text + 1) <= '9') {
-        width++;
-      }
-    }
-    text++;
-  }
+  for (; *text != '\0'; text++) width += compactAdvance(font, text);
   return width;
 }
 
-int16_t compactDecimalOffset(const char* text) {
+int16_t compactDecimalOffset(const BitmapFont& font, const char* text) {
   int16_t offset = 0;
-  while (*text != '\0') {
-    if (*text == '.') return offset + 1;
-    if (*text == ' ') {
-      offset += 11;
-    } else if (*text >= '0' && *text <= '9') {
-      offset += 10;
-      if (*(text + 1) >= '0' && *(text + 1) <= '9') offset++;
-    }
-    text++;
+  for (; *text != '\0'; text++) {
+    if (*text == '.') return offset + font.yScale / 2;
+    offset += compactAdvance(font, text);
   }
   return 0;
 }
 
-void drawCompactTime(const char* text, int16_t x, int16_t y, uint16_t color) {
-  while (*text != '\0') {
+void drawCompactTime(const BitmapFont& font, const char* text, int16_t x, int16_t y, uint16_t color) {
+  for (; *text != '\0'; text++) {
+    const int8_t index = compactGlyphIndex(font, *text);
     if (*text == '.') {
-      matrix.fillRect(x + 1, y + 12, 2, 2, color);
-      x += 4;
-    } else if (*text == ' ') {
-      x += 11;
-    } else if (*text >= '0' && *text <= '9') {
-      const uint8_t* glyph = compactDigits[*text - '0'];
+      matrix.fillRect(x + font.yScale / 2, y + 6 * font.yScale, font.yScale, font.yScale, color);
+    } else if (index >= 0) {
       for (uint8_t row = 0; row < 7; row++) {
-        for (uint8_t column = 0; column < 5; column++) {
-          if (glyph[row] & (1 << (4 - column))) {
-            matrix.fillRect(x + column * 2, y + row * 2, 2, 2, color);
+        for (uint8_t column = 0; column < font.width; column++) {
+          if (font.rows[index][row] & (1 << (font.width - 1 - column))) {
+            matrix.fillRect(x + column * font.xScale, y + row * font.yScale,
+                            font.xScale, font.yScale, color);
           }
         }
       }
-      x += 10;
-      if (*(text + 1) >= '0' && *(text + 1) <= '9') x++;
     }
-    text++;
+    x += compactAdvance(font, text);
   }
 }
 
@@ -364,17 +386,14 @@ void showRunning(uint8_t shotCount, float elapsed, bool flash, uint16_t frameCol
 
   char shotBuf[8];
   snprintf(shotBuf, sizeof(shotBuf), "#%u", shotCount);
-  matrix.setTextSize(1);
-  matrix.setTextColor(toColor565(COLOR_COUNTER));
-  uint16_t shotW = textAdvanceWidth(shotBuf, 1);
-  matrix.setCursor((matrix.width() - shotW + 1) / 2, 2);
-  matrix.print(shotBuf);
+  uint16_t shotW = compactTimeWidth(FONT1, shotBuf) + FONT1.gap;
+  drawCompactTime(FONT1, shotBuf, (matrix.width() - shotW + 1) / 2, 2, toColor565(COLOR_COUNTER));
 
   char timeBuf[8];
   snprintf(timeBuf, sizeof(timeBuf), "%6.2f", elapsed);
-  uint16_t timeW = compactTimeWidth(timeBuf);
+  uint16_t timeW = compactTimeWidth(FONT2, timeBuf);
   int16_t timeX = matrix.width() - timeW - 4;
-  drawCompactTime(timeBuf, timeX, 14, toColor565(flash ? COLOR_TIME_FLASH : COLOR_TIME));
+  drawCompactTime(FONT2, timeBuf, timeX, 14, toColor565(flash ? COLOR_TIME_FLASH : COLOR_TIME));
 
   if (frameColor != 0) {
     for (uint8_t i = 0; i < borderWidth; i++) {
@@ -395,10 +414,10 @@ void showCountdown(float remaining) {
   char timeBuf[8];
   snprintf(timeBuf, sizeof(timeBuf), "%.1f", remaining);
   matrix.setTextSize(1);
-  int16_t timerX = matrix.width() - compactTimeWidth("999.99") - 4;
-  int16_t timerDecimalX = timerX + compactDecimalOffset("999.99");
-  int16_t countdownX = timerDecimalX - compactDecimalOffset(timeBuf);
-  drawCompactTime(timeBuf, countdownX, 14,
+  int16_t timerX = matrix.width() - compactTimeWidth(FONT2, "999.99") - 4;
+  int16_t timerDecimalX = timerX + compactDecimalOffset(FONT2, "999.99");
+  int16_t countdownX = timerDecimalX - compactDecimalOffset(FONT2, timeBuf);
+  drawCompactTime(FONT2, timeBuf, countdownX, 14,
                   toColor565(COLOR_COUNTDOWN));
   matrix.show();
 }

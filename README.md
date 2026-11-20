@@ -18,7 +18,8 @@ The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 - Scan for supported BLE shot timers with the MatrixPortal S3 `UP` button.
 - Save the last successful timer address and try it for 3 seconds at startup.
 - Display connection, scan, failure, running, and stopped states.
-- Display timer-reported shot count and elapsed time in a compact numeric font.
+- Display shot count in a small 5-column font and elapsed time in a 9-column
+  font with a slashed zero (custom PCB firmware; see [Fonts](#fonts)).
 - Configure a static SpecialPie or EDGE countdown with MatrixPortal `UP` and `DOWN`.
 - Flash elapsed time red for 200 ms after each detected shot.
 - Show a red border around the final result when timer stops.
@@ -53,6 +54,10 @@ uint8_t oePin      = 14;
 
 Use a stable 5 V supply sized for the connected LED matrix. Matrix current can
 exceed USB power capability at high brightness or bright full-screen content.
+
+On the custom PCB, powering from a USB port made the display sluggish or
+unreliable, while a wall supply worked. A brownout was confirmed in the font
+test at full brightness. Use an external 5 V supply for normal operation.
 
 ## Setup
 
@@ -288,6 +293,38 @@ build_flags =
 	-DPANEL_COLOR_ORDER=0
 ```
 
+## Fonts
+
+`src/main_custom.cpp` draws numbers with two bitmap fonts. `src/main.cpp` still
+uses the earlier single font.
+
+| Font | Glyph | Draw scale | Used for |
+| --- | --- | --- | --- |
+| `FONT1` | 5 columns x 7 rows | 1 px x 1 px per bit | Shot counter, including `#` |
+| `FONT2` | 9 columns x 7 rows, 2 px strokes, slashed zero | 1 px wide x 2 px tall per bit | Timer and countdown |
+
+Each glyph is 7 rows of bits with the most significant bit leftmost, stored in
+`font1Digits` and `font2Digits`. For example `0x0E` is `01110`, which lights
+the middle three of five columns. Entry 10 of `font1Digits` is `#`.
+
+`FONT2` advances 11 px per digit, so right-aligned times keep the decimal point
+in a fixed column. The countdown is aligned to the same decimal column.
+
+### Font test
+
+[src/fonts.h](src/fonts.h) holds the same glyphs as readable `X` and `.`
+pictures. The `font_width_test` environment shows `FONT1` at 2 x 2 scale (top,
+green) above `FONT2` (bottom, yellow):
+
+```powershell
+platformio run -e font_width_test --target upload
+```
+
+`UP` and `DOWN` switch test patterns. The test runs at half brightness because
+dense patterns such as `000.00` browned out on USB power. The hex tables in
+`main_custom.cpp` are not generated from `fonts.h`; update both when changing a
+glyph.
+
 ## Troubleshooting
 
 ### No timer found
@@ -332,7 +369,9 @@ shotDisp/
 ├── MatrixPortalS3_custom.net  KiCad netlist of custom PCB
 ├── src/
 │   ├── main.cpp         MatrixPortal S3: matrix rendering, BLE scan, connection, protocol decoding
-│   └── main_custom.cpp  Custom PCB variant with its own pinout
+│   ├── main_custom.cpp  Custom PCB variant with its own pinout and the font1/font2 bitmap fonts
+│   ├── fonts.h          font1/font2 as readable X/. pictures (font test only)
+│   └── font_width_test.cpp  Font comparison firmware for the `font_width_test` environment
 ├── include/             Optional project headers
 ├── lib/                 Optional private libraries
 └── test/                PlatformIO unit tests
