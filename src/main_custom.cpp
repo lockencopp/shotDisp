@@ -406,10 +406,13 @@ void showRunning(uint8_t shotCount, float elapsed, bool flash, uint16_t frameCol
 
 void showCountdown(float remaining) {
   matrix.fillScreen(0);
-  matrix.setTextSize(1);
-  matrix.setTextColor(toColor565(COLOR_COUNTER));
-  matrix.setCursor((matrix.width() - textAdvanceWidth("READY", 1) + 1) / 2, 2);
-  matrix.print("READY");
+  // 0.05 s is where "%.1f" below starts printing 0.0.
+  if (remaining >= 0.05f) {
+    matrix.setTextSize(1);
+    matrix.setTextColor(toColor565(COLOR_COUNTER));
+    matrix.setCursor((matrix.width() - textAdvanceWidth("READY", 1) + 1) / 2, 2);
+    matrix.print("READY");
+  }
 
   char timeBuf[8];
   snprintf(timeBuf, sizeof(timeBuf), "%.1f", remaining);

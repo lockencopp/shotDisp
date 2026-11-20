@@ -138,8 +138,9 @@ With a connected SpecialPie or EDGE timer, press `UP` or `DOWN` to change the
 static countdown in one-second increments. The display shows `READY` and
 configured time. When the timer reports start (SpecialPie start message, EDGE
 ARMED event), the display starts the configured local countdown. EDGE switches
-to the run display at its GO event. At `0` the countdown stays at `0.0`; no
-countdown is shown when the configured value is `0`.
+to the run display at its GO event. At `0` the `READY` line disappears and only
+`0.0` remains; no countdown is shown when the configured value is `0`. This
+`READY` behavior is currently in `main_custom.cpp` only.
 
 During a run, display has two lines:
 
@@ -160,7 +161,7 @@ disconnect, matrix returns to `IDLE`.
 | `IDLE` | Blue | Ready to scan. |
 | `SCAN` | Yellow | Searching for supported timer. |
 | `CONN` | Green | Connected; waiting for timer event. |
-| `READY` plus time | Yellow | Shooters Global countdown active or configured SpecialPie countdown. |
+| `READY` plus time | Yellow | Shooters Global countdown active or configured SpecialPie or EDGE countdown. `READY` disappears at `0.0`. |
 | Shot/time | Green | Timer running. |
 | Shot/time | Red flash | New shot received. |
 | Red border | Red | Timer stopped. |
