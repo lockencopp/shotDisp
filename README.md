@@ -17,6 +17,7 @@ The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 
 - Scan for supported BLE shot timers with the MatrixPortal S3 `UP` button.
 - Save the last successful timer address and try it for 3 seconds at startup.
+- On the custom PCB, reconnect to the last timer after a runtime disconnect.
 - Display connection, scan, failure, running, and stopped states.
 - Display shot count in a small 5-column font and elapsed time in a 9-column
   font with a slashed zero (custom PCB firmware; see [Fonts](#fonts)).
@@ -120,8 +121,8 @@ Notes:
   on boot (`ARDUINO_USB_MODE=1`, `ARDUINO_USB_CDC_ON_BOOT=1`).
 - `PIN_BUTTON_UP=6` and `PIN_BUTTON_DOWN=7` are passed as build flags.
 - GPIO45 is a strapping pin. It connects through level shifter U4.
-- `main_custom.cpp` is a copy of `main.cpp` with different pins. Apply logic
-  changes to both files.
+- `main_custom.cpp` has custom pin assignments and behavior that differs from
+  `main.cpp`, including automatic reconnection after a runtime disconnect.
 
 ## Use
 
@@ -154,12 +155,20 @@ which prevents drift from timer's real timing.
 When timer stops, final shot/time remain visible with a red border. On BLE
 disconnect, matrix returns to `IDLE`.
 
+On the custom PCB, after a successful connection during the current runtime,
+the display automatically tries to reconnect to that timer while in `IDLE`.
+The first attempt may start immediately. After a failed attempt, the display
+waits 10 seconds before trying again. Each BLE connection attempt uses a
+3-second timeout; pairing and service discovery may take longer. If the
+startup connection fails before any successful connection in the current
+runtime, press `UP` to scan.
+
 ### Display states
 
 | Screen | Color | Meaning |
 | --- | --- | --- |
 | `IDLE` | Blue | Ready to scan. |
-| `SCAN` | Yellow | Searching for supported timer. |
+| `SCAN` | Yellow | Searching for a supported timer or reconnecting on the custom PCB. |
 | `CONN` | Green | Connected; waiting for timer event. |
 | `READY` plus time | Yellow | Shooters Global countdown active or configured SpecialPie or EDGE countdown. `READY` disappears at `0.0`. |
 | Shot/time | Green | Timer running. |
@@ -390,7 +399,8 @@ shotDisp/
   cause a small visual offset from timer's physical countdown.
 - No timer settings are configured over BLE.
 - Firmware does not currently validate Shooters Global CRC16 fields.
-- No automatic reconnect after a timer disconnects; press `UP` to scan again.
+- The MatrixPortal S3 firmware does not automatically reconnect after a timer
+  disconnects; press `UP` to scan again.
 
 ## Development
 

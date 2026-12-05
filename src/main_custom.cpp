@@ -131,6 +131,7 @@ static const char*      DOUBLE_ALPHA_NAME_PREFIX = "EDGE";
 static const NimBLEUUID UUID_DA_SERVICE_EVENTS((uint16_t)0x8018);
 static const NimBLEUUID UUID_DA_CHAR_EVENTS((uint16_t)0x8022);
 static const uint32_t DIRECT_CONNECT_TIMEOUT_MS = 3000;
+static const uint32_t RECONNECT_INTERVAL_MS = 10000;
 static const uint32_t DOUBLE_ALPHA_POLL_INTERVAL_MS = 1500;
 static const uint32_t DOUBLE_ALPHA_POST_STOP_ARMED_CS = 100;
 static const uint16_t MAX_STATIC_COUNTDOWN_SECONDS = 999;
@@ -149,11 +150,14 @@ uint32_t doubleAlphaLastPollAt = 0;
 
 enum TimerProtocol { TIMER_SPECIALPIE, TIMER_SHOOTERS_GLOBAL, TIMER_DOUBLE_ALPHA };
 TimerProtocol timerProtocol = TIMER_SPECIALPIE;
+TimerProtocol lastConnectedProtocol = TIMER_SPECIALPIE;
 
 Preferences timerPreferences;
 String savedTimerAddress;
 uint8_t savedTimerAddressType = BLE_ADDR_PUBLIC;
 bool hasSavedTimer = false;
+bool connectedDuringRuntime = false;
+uint32_t lastReconnectAttemptAt = 0;
 
 void loadSavedTimer() {
   timerPreferences.begin("shotDisp", false);
@@ -168,6 +172,12 @@ void saveTimer(const NimBLEAddress& address, uint8_t addressType) {
   timerPreferences.putString("timerMac", address.toString().c_str());
   timerPreferences.putUChar("timerType", addressType);
   timerPreferences.putUChar("timerProto", static_cast<uint8_t>(timerProtocol));
+  savedTimerAddress = address.toString().c_str();
+  savedTimerAddressType = addressType;
+  hasSavedTimer = true;
+  lastConnectedProtocol = timerProtocol;
+  connectedDuringRuntime = true;
+  lastReconnectAttemptAt = millis();
 }
 
 enum DisplayState { DISP_IDLE, DISP_SCANNING, DISP_CONNECTED, DISP_FAILED, DISP_COUNTDOWN, DISP_STATIC_COUNTDOWN, DISP_RUNNING, DISP_STOPPED };
@@ -631,9 +641,16 @@ bool connectToTimer(const NimBLEAddress& address, uint8_t addressType, int rssi)
   Serial.print(address.toString().c_str());
   Serial.printf(" (addr type=%d, rssi=%d)\n", addressType, rssi);
 
-  timerClient = NimBLEDevice::createClient();
-  timerClient->setClientCallbacks(new TimerClientCallbacks(), false);
-  timerClient->setConnectTimeout(DIRECT_CONNECT_TIMEOUT_MS);
+  if (timerClient == nullptr) {
+    timerClient = NimBLEDevice::createClient();
+    if (timerClient == nullptr) {
+      Serial.println("[BLE] failed to create client");
+      setDisplayState(DISP_FAILED);
+      return false;
+    }
+    timerClient->setClientCallbacks(new TimerClientCallbacks(), true);
+    timerClient->setConnectTimeout(DIRECT_CONNECT_TIMEOUT_MS);
+  }
 
   if (!timerClient->connect(address)) {
     Serial.println("[BLE] connect() failed");
@@ -827,6 +844,21 @@ void loop(void) {
   }
 
   DisplaySnapshot display = takeDisplaySnapshot();
+  if (display.state == DISP_IDLE && connectedDuringRuntime &&
+      !timerConnected && !connectInProgress &&
+      millis() - lastReconnectAttemptAt >= RECONNECT_INTERVAL_MS) {
+    Serial.printf("[BLE] reconnecting to %s\n", savedTimerAddress.c_str());
+    connectInProgress = true;
+    timerProtocol = lastConnectedProtocol;
+    setDisplayState(DISP_SCANNING);
+    showMessage("SCAN", COLOR_SCANNING);
+    NimBLEAddress savedAddress(savedTimerAddress.c_str(), savedTimerAddressType);
+    timerConnected = connectToTimer(savedAddress, savedTimerAddressType, 0);
+    lastReconnectAttemptAt = millis();
+    connectInProgress = false;
+    if (!timerConnected) setDisplayState(DISP_IDLE);
+    display = takeDisplaySnapshot();
+  }
   if (display.state == DISP_RUNNING) {
     // Only device-reported seconds/shot number are shown; no local clock,
     // since the timer's start-delay countdown would desync a millis()-based one.
