@@ -84,8 +84,9 @@ test at full brightness. Use an external 5 V supply for normal operation.
    platformio device monitor
    ```
 
-`platformio.ini` defines two environments, Arduino framework, and required
-libraries. It uses pioarduino's Espressif32 platform release.
+`platformio.ini` defines the Arduino environments and required libraries. It
+pins pioarduino's Espressif32 platform to 55.03.311 (Arduino 3 / ESP-IDF 5):
+Protomatter 1.7.1 does not build with the ESP-IDF 6 headers in newer releases.
 
 | Environment | Hardware | Source |
 |---|---|---|
