@@ -815,6 +815,82 @@ void startTimerScan() {
   scan->start(10000, false);
 }
 
+// Splash glyphs: '#' is a lit pixel, one string per row; glyph width is the length of row 0.
+template <size_t Rows>
+struct SplashGlyph {
+  char ch;
+  const char* rows[Rows];
+};
+
+// Title font: 13 rows (ascender 3, x-height 7, descender 3), 2 px strokes.
+static const SplashGlyph<13> TITLE_GLYPHS[] = {
+  {'s', {".......", ".......", ".......", ".#####.", "##...##", "##.....", ".#####.", ".....##", "##...##", ".#####.", ".......", ".......", "......."}},
+  {'h', {"##.....", "##.....", "##.....", "##.###.", "###..##", "##...##", "##...##", "##...##", "##...##", "##...##", ".......", ".......", "......."}},
+  {'o', {".......", ".......", ".......", ".#####.", "##...##", "##...##", "##...##", "##...##", "##...##", ".#####.", ".......", ".......", "......."}},
+  {'t', {".....", ".##..", ".##..", "#####", ".##..", ".##..", ".##..", ".##..", ".##.#", "..###", ".....", ".....", "....."}},
+  {'D', {"######..", "##...##.", "##....##", "##....##", "##....##", "##....##", "##....##", "##....##", "##...##.", "######..", "........", "........", "........"}},
+  {'i', {"##", "##", "..", "##", "##", "##", "##", "##", "##", "##", "..", "..", ".."}},
+  {'p', {".......", ".......", ".......", "######.", "##...##", "##...##", "##...##", "##...##", "##...##", "######.", "##.....", "##.....", "##....."}},
+};
+
+// Credit font: 6 rows, 3 px wide.
+static const SplashGlyph<6> CREDIT_GLYPHS[] = {
+  {'b', {"#..", "#..", "##.", "#.#", "##.", "..."}},
+  {'y', {"...", "#.#", "#.#", ".##", "..#", "##."}},
+  {' ', {"..", "..", "..", "..", "..", ".."}},
+  {'C', {".##", "#..", "#..", "#..", ".##", "..."}},
+  {'.', {".", ".", ".", ".", "#", "."}},
+  {'D', {"##.", "#.#", "#.#", "#.#", "##.", "..."}},
+  {'e', {"...", ".##", "###", "#..", ".##", "..."}},
+  {'u', {"...", "#.#", "#.#", "#.#", "###", "..."}},
+  {'s', {"...", ".##", "##.", ".##", "##.", "..."}},
+  {'n', {"...", "##.", "#.#", "#.#", "#.#", "..."}},
+};
+
+template <size_t Rows, size_t Count>
+const SplashGlyph<Rows>* findSplashGlyph(const SplashGlyph<Rows> (&glyphs)[Count], char ch) {
+  for (size_t i = 0; i < Count; i++) {
+    if (glyphs[i].ch == ch) return &glyphs[i];
+  }
+  return nullptr;
+}
+
+template <size_t Rows, size_t Count>
+int16_t splashTextWidth(const SplashGlyph<Rows> (&glyphs)[Count], const char* text) {
+  int16_t width = 0;
+  for (; *text != '\0'; text++) {
+    const SplashGlyph<Rows>* glyph = findSplashGlyph(glyphs, *text);
+    if (glyph != nullptr) width += strlen(glyph->rows[0]) + 1;
+  }
+  return width > 0 ? width - 1 : 0;
+}
+
+template <size_t Rows, size_t Count>
+void drawSplashText(const SplashGlyph<Rows> (&glyphs)[Count], const char* text,
+                    int16_t x, int16_t y, uint16_t color) {
+  for (; *text != '\0'; text++) {
+    const SplashGlyph<Rows>* glyph = findSplashGlyph(glyphs, *text);
+    if (glyph == nullptr) continue;
+    for (size_t row = 0; row < Rows; row++) {
+      for (size_t column = 0; glyph->rows[row][column] != '\0'; column++) {
+        if (glyph->rows[row][column] == '#') matrix.drawPixel(x + column, y + row, color);
+      }
+    }
+    x += strlen(glyph->rows[0]) + 1;
+  }
+}
+
+void showSplash() {
+  matrix.fillScreen(0);
+  const char* title = "shotDisp";
+  const char* credit = "by C. Deussen";
+  drawSplashText(TITLE_GLYPHS, title,
+                 (matrix.width() - splashTextWidth(TITLE_GLYPHS, title)) / 2, 5, toColor565(COLOR_IDLE));
+  drawSplashText(CREDIT_GLYPHS, credit,
+                 (matrix.width() - splashTextWidth(CREDIT_GLYPHS, credit)) / 2, 22, toColor565(COLOR_COUNTER));
+  matrix.show();
+}
+
 void setup(void) {
   Serial.begin(115200);
 
@@ -829,6 +905,8 @@ void setup(void) {
     for(;;);
   }
   matrix.setTextWrap(false); // clip instead of wrapping to a second line when text is too wide
+  showSplash();
+  delay(2000);
   matrix.show();
 
   NimBLEDevice::init("shotDisp");
