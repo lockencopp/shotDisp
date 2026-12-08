@@ -130,6 +130,10 @@ static const NimBLEUUID UUID_SG_CHAR_RICH_NOTIFY("75200001-14d2-4cda-8b6b-697c55
 static const char*      DOUBLE_ALPHA_NAME_PREFIX = "EDGE";
 static const NimBLEUUID UUID_DA_SERVICE_EVENTS((uint16_t)0x8018);
 static const NimBLEUUID UUID_DA_CHAR_EVENTS((uint16_t)0x8022);
+// AMG Lab Commander BLE protocol (see PROTOCOL_AMG.md); needs "BLE push" enabled on the timer.
+static const char*      AMG_NAME_PREFIX = "AMG Lab";
+static const NimBLEUUID UUID_AMG_SERVICE_UART("6e400001-b5a3-f393-e0a9-e50e24dcca9e");
+static const NimBLEUUID UUID_AMG_CHAR_UART_TX("6e400003-b5a3-f393-e0a9-e50e24dcca9e");
 static const uint32_t DIRECT_CONNECT_TIMEOUT_MS = 3000;
 static const uint32_t RECONNECT_INTERVAL_MS = 10000;
 static const uint32_t DOUBLE_ALPHA_POLL_INTERVAL_MS = 1500;
@@ -148,7 +152,7 @@ bool                     sgSecondarySubscribed = false;
 NimBLERemoteCharacteristic* doubleAlphaEventChar = nullptr;
 uint32_t doubleAlphaLastPollAt = 0;
 
-enum TimerProtocol { TIMER_SPECIALPIE, TIMER_SHOOTERS_GLOBAL, TIMER_DOUBLE_ALPHA };
+enum TimerProtocol { TIMER_SPECIALPIE, TIMER_SHOOTERS_GLOBAL, TIMER_DOUBLE_ALPHA, TIMER_AMG };
 TimerProtocol timerProtocol = TIMER_SPECIALPIE;
 TimerProtocol lastConnectedProtocol = TIMER_SPECIALPIE;
 
@@ -164,7 +168,7 @@ void loadSavedTimer() {
   savedTimerAddress = timerPreferences.getString("timerMac", "");
   uint8_t savedProtocol = timerPreferences.getUChar("timerProto", TIMER_SPECIALPIE);
   savedTimerAddressType = timerPreferences.getUChar("timerType", BLE_ADDR_PUBLIC);
-  hasSavedTimer = savedTimerAddress.length() > 0 && savedProtocol <= TIMER_DOUBLE_ALPHA;
+  hasSavedTimer = savedTimerAddress.length() > 0 && savedProtocol <= TIMER_AMG;
   if (hasSavedTimer) timerProtocol = static_cast<TimerProtocol>(savedProtocol);
 }
 
@@ -612,6 +616,34 @@ void handleDoubleAlphaFrame(uint8_t* data, size_t length) {
   }
 }
 
+void handleAmgFrame(uint8_t* data, size_t length) {
+  if (length < 2 || data[0] != 0x01) {
+    Serial.println("[BLE] malformed AMG frame, ignoring");
+    return;
+  }
+
+  switch (data[1]) {
+    case 0x05:
+      Serial.println("[BLE] TIMER START");
+      startRunningDisplay();
+      break;
+    case 0x03:
+      if (length >= 6) {
+        float elapsed = ((data[4] << 8) | data[5]) / 100.0f;
+        Serial.printf("[BLE] SHOT #%u  %.2fs\n", data[2], elapsed);
+        updateShotDisplay(data[2], elapsed);
+      }
+      break;
+    case 0x08:
+      Serial.println("[BLE] TIMER STOP");
+      setDisplayState(DISP_STOPPED);
+      break;
+    default:
+      Serial.printf("[BLE] unknown AMG message type 0x%02X\n", data[1]);
+      break;
+  }
+}
+
 void notifyCallback(NimBLERemoteCharacteristic* chr, uint8_t* data, size_t length, bool isNotify) {
   Serial.print("[BLE] notify: ");
   for (size_t i = 0; i < length; i++) {
@@ -625,7 +657,8 @@ void notifyCallback(NimBLERemoteCharacteristic* chr, uint8_t* data, size_t lengt
   else if (timerProtocol == TIMER_SHOOTERS_GLOBAL) {
     if (data[0] == 0xFF) handleShootersGlobalFrame(data, length);
     else handleShootersGlobalRichFrame(data, length);
-  } else handleDoubleAlphaFrame(data, length);
+  } else if (timerProtocol == TIMER_AMG) handleAmgFrame(data, length);
+  else handleDoubleAlphaFrame(data, length);
 }
 
 class TimerClientCallbacks : public NimBLEClientCallbacks {
@@ -676,12 +709,18 @@ bool connectToTimer(const NimBLEAddress& address, uint8_t addressType, int rssi)
     }
   }
 
-  NimBLEUUID eventsServiceUuid = timerProtocol == TIMER_SPECIALPIE
-    ? UUID_SPECIALPIE_SERVICE_EVENTS
-    : timerProtocol == TIMER_SHOOTERS_GLOBAL ? UUID_SG_SERVICE_EVENTS : UUID_DA_SERVICE_EVENTS;
-  NimBLEUUID notifyCharUuid = timerProtocol == TIMER_SPECIALPIE
-    ? UUID_SPECIALPIE_CHAR_NOTIFY
-    : timerProtocol == TIMER_SHOOTERS_GLOBAL ? UUID_SG_CHAR_NOTIFY : UUID_DA_CHAR_EVENTS;
+  NimBLEUUID eventsServiceUuid = UUID_SPECIALPIE_SERVICE_EVENTS;
+  NimBLEUUID notifyCharUuid = UUID_SPECIALPIE_CHAR_NOTIFY;
+  if (timerProtocol == TIMER_SHOOTERS_GLOBAL) {
+    eventsServiceUuid = UUID_SG_SERVICE_EVENTS;
+    notifyCharUuid = UUID_SG_CHAR_NOTIFY;
+  } else if (timerProtocol == TIMER_DOUBLE_ALPHA) {
+    eventsServiceUuid = UUID_DA_SERVICE_EVENTS;
+    notifyCharUuid = UUID_DA_CHAR_EVENTS;
+  } else if (timerProtocol == TIMER_AMG) {
+    eventsServiceUuid = UUID_AMG_SERVICE_UART;
+    notifyCharUuid = UUID_AMG_CHAR_UART_TX;
+  }
   NimBLERemoteService* eventsService = timerClient->getService(eventsServiceUuid);
   if (eventsService == nullptr) {
     Serial.println("[BLE] events service not found");
@@ -743,6 +782,7 @@ class TimerScanCallbacks : public NimBLEScanCallbacks {
     if (name.indexOf(SPECIALPIE_NAME_PREFIX) >= 0) timerProtocol = TIMER_SPECIALPIE;
     else if (name.indexOf(SHOOTERS_GLOBAL_NAME_PREFIX) >= 0) timerProtocol = TIMER_SHOOTERS_GLOBAL;
     else if (name.startsWith(DOUBLE_ALPHA_NAME_PREFIX)) timerProtocol = TIMER_DOUBLE_ALPHA;
+    else if (name.startsWith(AMG_NAME_PREFIX)) timerProtocol = TIMER_AMG;
     else return;
 
     Serial.print("[BLE] found timer: ");
