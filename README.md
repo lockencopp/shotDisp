@@ -10,8 +10,11 @@ Supported timers:
 - SpecialPie SP M1A2, advertised as `SP M1A2...`
 - Shooters Global timers, advertised as `SG-SST...`
 - Double Alpha Academy EDGE timers, advertised as `EDGE` plus six digits
+- AMG Lab Commander, advertised as `AMG Lab...` (custom PCB firmware only)
 
 The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
+A user manual is in [docs/user_manual.html](docs/user_manual.html); export it to
+PDF with `docs\export_pdf.bat`.
 
 ## Features
 
@@ -29,6 +32,8 @@ The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
   timer shot count directly.
 - Initialize Double Alpha EDGE event streaming with its required hello and
    periodic status poll.
+- Decode AMG Lab Commander start, shot, and stop notifications (custom PCB
+  firmware only; needs BLE push enabled on the timer).
 
 ## Hardware
 
@@ -59,6 +64,8 @@ exceed USB power capability at high brightness or bright full-screen content.
 On the custom PCB, powering from a USB port made the display sluggish or
 unreliable, while a wall supply worked. A brownout was confirmed in the font
 test at full brightness. Use an external 5 V supply for normal operation.
+The supply must be rated for at least 1 A; a weaker supply makes the display
+flicker or react sluggishly.
 
 ## Setup
 
@@ -174,7 +181,7 @@ runtime, press `UP` to scan.
 | `READY` plus time | Yellow | Shooters Global countdown active or configured SpecialPie or EDGE countdown. `READY` disappears at `0.0`. |
 | Shot/time | Green | Timer running. |
 | Shot/time | Red flash | New shot received. |
-| Red border | Red | Timer stopped. |
+| Red border | Red | Timer stopped. On EDGE (custom PCB), also shown while the timer is muted and removed on unmute. |
 | `FAIL` | Red | Connection, pairing, service, or subscription failed. |
 
 ## Timer support
@@ -260,6 +267,43 @@ EDGE does not transmit selected delay before GO. Like SpecialPie, set the
 countdown manually with `UP` and `DOWN` to match the timer's delay. GO always
 ends the countdown and starts the running display.
 
+The following EDGE behavior is in `main_custom.cpp` only:
+
+- After the hello, firmware waits 100 ms and sends a stop command
+  (`17 0f 01 03`), which may enable event streaming.
+- The timer button can mute instead of stop. MUTE (`0x03`) draws the red
+  border like STOP; UNMUTE (`0x04`) removes it and returns to the run display.
+
+**Connect the timer to the official Double Alpha app once before first use.**
+Some units send no events until the app has connected at least once, and a
+freshly reset unit may ignore the hello. Disconnect the app before connecting
+the display, because the timer accepts one connection at a time.
+
+### AMG Lab Commander
+
+Supported in `main_custom.cpp` only. Firmware scans for names beginning with
+`AMG Lab`. The timer does not require pairing and uses the Nordic UART service;
+firmware only subscribes and never writes.
+
+| Service | Characteristic | Purpose |
+| --- | --- | --- |
+| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | UART TX notifications |
+
+**Enable BLE push on the timer.** It is off by default and the timer sends no
+events without it. Turn the timer on while holding `M` to reach the advanced
+menu, then enable BLE push.
+
+Decoded 14-byte notifications:
+
+| Bytes | Meaning | Display action |
+| --- | --- | --- |
+| `01 05` | Start, sent at the beep | Reset shots/time; show run display. |
+| `01 03` | Shot | Byte 2 is the shot number; bytes 4-5 are big-endian centiseconds. Update count and elapsed time. |
+| `01 08` | Stop | Preserve result; draw red border. |
+
+The start message arrives at the beep and no delay is reported, so AMG has no
+countdown, and `UP` and `DOWN` do nothing while it is connected.
+
 ## Serial diagnostics
 
 All BLE events are printed to serial at 115200 baud. Expected messages include:
@@ -342,7 +386,7 @@ glyph.
 
 - After `FAIL`, press `UP` to scan for a new timer.
 - Ensure timer is powered on and Bluetooth advertising is active.
-- Check advertised name starts with `SP M1A2` or `SG-SST`.
+- Check advertised name starts with `SP M1A2`, `SG-SST`, or `AMG Lab`.
 - Check advertised name starts with `EDGE` plus six digits for Double Alpha.
 - Keep timer close to MatrixPortal during scan.
 - Watch serial output to verify scan starts and device is discovered.
@@ -384,6 +428,9 @@ shotDisp/
 │   ├── fonts.h          font1/font2 as readable X/. pictures (font test only)
 │   └── font_width_test.cpp  Font comparison firmware for the `font_width_test` environment
 ├── include/             Optional project headers
+├── docs/
+│   ├── user_manual.html User manual
+│   └── export_pdf.bat   Exports the manual to PDF with headless Edge or Chrome
 ├── lib/                 Optional private libraries
 └── test/                PlatformIO unit tests
 ```
@@ -396,6 +443,8 @@ shotDisp/
    because SpecialPie does not transmit countdown events.
 - Double Alpha EDGE does not report its selected delay before GO. Set the
   countdown manually; for random delay it cannot be exact.
+- AMG Lab Commander sends its start message at the beep, so it has no
+  countdown.
 - Countdown reflects receipt time of armed packet; BLE transport latency can
   cause a small visual offset from timer's physical countdown.
 - No timer settings are configured over BLE.
@@ -413,6 +462,6 @@ platformio run
 ```
 
 Keep protocol decoding changes isolated in `handleSpecialPieFrame`,
-`handleShootersGlobalFrame`, `handleShootersGlobalRichFrame`, and
-`handleDoubleAlphaFrame` in
+`handleShootersGlobalFrame`, `handleShootersGlobalRichFrame`,
+`handleDoubleAlphaFrame`, and `handleAmgFrame` in
 [src/main.cpp](src/main.cpp). Build firmware before upload.
