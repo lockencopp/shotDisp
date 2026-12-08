@@ -604,6 +604,12 @@ void handleDoubleAlphaFrame(uint8_t* data, size_t length) {
     } else if (eventId == 0x02) {
       Serial.println("[BLE] TIMER START");
       startRunningDisplay();
+    } else if (eventId == 0x03) {
+      Serial.println("[BLE] TIMER MUTE");
+      setDisplayState(DISP_STOPPED);
+    } else if (eventId == 0x04) {
+      Serial.println("[BLE] TIMER UNMUTE");
+      setDisplayState(DISP_RUNNING);
     } else if (eventId == 0x05) {
       Serial.printf("[BLE] TIMER STOP  shots=%u\n", shotCount);
       hasStopUptime = true;
@@ -768,6 +774,10 @@ bool connectToTimer(const NimBLEAddress& address, uint8_t addressType, int rssi)
     }
     doubleAlphaLastPollAt = 0;
     Serial.println("[BLE] Double Alpha hello sent");
+    delay(100);
+    const uint8_t stopCommand[] = {0x17, 0x0F, 0x01, 0x03};
+    sendDoubleAlphaRequest(stopCommand, sizeof(stopCommand));
+    Serial.println("[BLE] Double Alpha stop sent");
   }
   Serial.println("[BLE] subscribed to shot timer events");
   saveTimer(address, addressType);
