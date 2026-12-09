@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>shotDisp Benutzerhandbuch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ink: #1b1f24;
+    --muted: #5a6572;
+    --accent: #0b5cad;
+    --warn-bg: #fff4e0;
+    --warn-border: #d98a00;
+    --note-bg: #e9f2fb;
+    --note-border: #0b5cad;
+    --rule: #d0d7de;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    line-height: 1.55;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  h1 { font-size: 2.2rem; margin: 0 0 0.25rem; }
+  h2 {
+    font-size: 1.5rem;
+    margin-top: 2.5rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 2px solid var(--accent);
+    color: var(--accent);
+  }
+  h3 { font-size: 1.15rem; margin-top: 1.8rem; }
+  h4 { font-size: 1rem; margin-bottom: 0.3rem; }
+
+  .subtitle { color: var(--muted); font-size: 1.1rem; margin-bottom: 2rem; }
+
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
+  th, td { border: 1px solid var(--rule); padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
+  th { background: #f3f5f7; }
+
+  code, kbd {
+    font-family: Consolas, "Courier New", monospace;
+    background: #f3f5f7;
+    padding: 0.05rem 0.3rem;
+    border-radius: 3px;
+    font-size: 0.92em;
+  }
+  kbd { border: 1px solid var(--rule); border-bottom-width: 2px; }
+
+  .callout {
+    padding: 0.7rem 1rem;
+    margin: 1.2rem 0;
+    border-left: 5px solid;
+    border-radius: 3px;
+    break-inside: avoid;
+  }
+  .callout > :first-child { margin-top: 0; }
+  .callout > :last-child { margin-bottom: 0; }
+  .callout.important { background: var(--warn-bg); border-color: var(--warn-border); }
+  .callout.note { background: var(--note-bg); border-color: var(--note-border); }
+  .callout .label { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.8rem; }
+
+  .toc ol { padding-left: 1.4rem; }
+  .toc a { color: var(--accent); text-decoration: none; }
+
+  .timer-card { border: 1px solid var(--rule); border-radius: 6px; padding: 0.2rem 1.2rem 0.8rem; margin: 1.5rem 0; }
+  .timer-card h3 { margin-top: 1rem; }
+
+  .swatch {
+    display: inline-block;
+    width: 0.9em; height: 0.9em;
+    border-radius: 2px;
+    vertical-align: -0.1em;
+    margin-right: 0.3em;
+    border: 1px solid #0003;
+  }
+
+  .screen {
+    background: #000;
+    color: #fff;
+    font-family: Consolas, "Courier New", monospace;
+    display: inline-block;
+    padding: 0.5rem 0.9rem;
+    border-radius: 3px;
+    line-height: 1.25;
+    text-align: center;
+    min-width: 8.5rem;
+  }
+
+  figure { margin: 1.5rem auto; text-align: center; break-inside: avoid; }
+  figure svg { max-width: 100%; height: auto; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 0.4rem; }
+
+  .doc-meta { color: var(--muted); font-size: 0.9rem; }
+
+  @page { size: A4; margin: 18mm 16mm; }
+
+  @media print {
+    body { max-width: none; padding: 0; font-size: 10.5pt; }
+    h1 { font-size: 24pt; }
+    h2 { break-after: avoid; }
+    h2.page-break { break-before: page; }
+    h3, h4 { break-after: avoid; }
+    table, .timer-card, .callout, tr { break-inside: avoid; }
+    table.allow-break { break-inside: auto; }
+    thead { display: table-header-group; }
+    a { color: inherit; text-decoration: none; }
+    .screen, .swatch, th, .callout {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>shotDisp Benutzerhandbuch</h1>
+  <div class="subtitle">Ein Bluetooth-Display für die Schießtimer SpecialPie, Shooters Global, Double Alpha EDGE und AMG Lab Commander</div>
+</header>
+
+<nav class="toc">
+  <h2 style="margin-top:1rem">Inhalt</h2>
+  <ol>
+    <li><a href="#introduction">Einführung</a></li>
+    <li><a href="#quickstart">Erste Schritte</a></li>
+    <li><a href="#controls">Bedienung der Tasten</a></li>
+    <li><a href="#display">Das Display ablesen</a></li>
+    <li><a href="#timers">Ihren Timer einrichten</a>
+      <ol type="a">
+        <li><a href="#specialpie">SpecialPie SP M1A2</a></li>
+        <li><a href="#sg">Shooters Global SG-SST</a></li>
+        <li><a href="#edge">Double Alpha Academy EDGE</a></li>
+        <li><a href="#amg">AMG Lab Commander</a></li>
+      </ol>
+    </li>
+    <li><a href="#comparison">Die Timer im Vergleich</a></li>
+    <li><a href="#reconnect">Verbinden, Wechseln und erneutes Verbinden</a></li>
+    <li><a href="#troubleshooting">Fehlerbehebung</a></li>
+  </ol>
+</nav>
+
+<h2 id="introduction" class="page-break">1. Einführung</h2>
+
+<p>
+  Vielen Dank, dass Sie sich für shotDisp entschieden haben. shotDisp ist ein großes LED-Display, das die Ergebnisse Ihres Schießtimers
+  so anzeigt, dass alle an der Schießlinie sie lesen können. Es verbindet sich drahtlos über Bluetooth Low Energy mit dem Timer
+  und zeigt an, was der Timer meldet: die Nummer des aktuellen Schusses und den Zeitpunkt, zu dem er abgegeben wurde.
+</p>
+
+<p>
+  Das Display ersetzt Ihren Timer nicht. Der Timer gibt weiterhin das Startsignal, erkennt die Schüsse und misst die
+  Zeit. shotDisp empfängt lediglich diese Informationen und stellt sie in großen, gut lesbaren Ziffern dar.
+  Da das Display nie selbst die Zeit misst, entsprechen die angezeigten Werte immer genau den Werten, die der Timer gemessen hat.
+</p>
+
+<h3>1.1 Unterstützte Timer</h3>
+<p>shotDisp funktioniert mit den folgenden Timern. Jeder Timer meldet sich per Bluetooth mit einem Namen, anhand dessen das Display ihn erkennt.</p>
+<table>
+  <thead><tr><th>Timer</th><th>Bluetooth-Name</th><th>Was Sie vor der ersten Benutzung tun müssen</th></tr></thead>
+  <tbody>
+    <tr><td>SpecialPie SP M1A2</td><td><code>SP M1A2…</code></td><td>Nichts. Optional können Sie am Display einen Countdown einstellen.</td></tr>
+    <tr><td>Shooters Global</td><td><code>SG-SST…</code></td><td>Bestätigen Sie den Kopplungscode am Timer, wenn Sie dazu aufgefordert werden.</td></tr>
+    <tr><td>Double Alpha Academy EDGE</td><td><code>EDGE</code> gefolgt von sechs Ziffern</td><td>Verbinden Sie den Timer einmal mit der offiziellen Double-Alpha-App.</td></tr>
+    <tr><td>AMG Lab Commander</td><td><code>AMG Lab…</code></td><td>Schalten Sie die Timer-Einstellung <em>BLE push</em> ein.</td></tr>
+  </tbody>
+</table>
+
+<div class="callout important">
+  <p><span class="label">Wichtig</span></p>
+  <p>
+    Einige Timer benötigen eine einmalige Vorbereitung, bevor sie mit dem Display funktionieren. Diese Schritte sind in der obigen Tabelle aufgeführt und
+    in <a href="#timers">Kapitel 5</a> ausführlich erklärt. Bitte lesen Sie den Abschnitt zu Ihrem Timer, bevor Sie ihn zum ersten Mal verwenden.
+  </p>
+</div>
+
+<h3>1.2 Gut zu wissen</h3>
+<ul>
+  <li>Das Display kann mit <strong>jeweils einem Timer</strong> verbunden sein.</li>
+  <li>Die meisten Timer akzeptieren nur eine Bluetooth-Verbindung. Ist eine Smartphone-App oder ein anderes Gerät mit Ihrem Timer verbunden, kann sich das Display erst verbinden, wenn diese Verbindung getrennt wurde.</li>
+  <li>Das Display merkt sich den zuletzt verbundenen Timer und versucht beim Einschalten automatisch, ihn zu erreichen.</li>
+  <li><strong>Halten Sie nach Möglichkeit Sichtkontakt zwischen Display und Timer.</strong> Die Bluetooth-Verbindung funktioniert am besten ohne Hindernisse dazwischen. Die erreichbare Reichweite unterscheidet sich von Timer zu Timer und kann je nach Umgebung schwanken. Testen Sie den Aufbau daher auf Ihrem Schießstand, bevor Sie sich darauf verlassen. Ist die Verbindung unzuverlässig, stellen Sie Timer und Display näher zusammen.</li>
+  <li><strong>Verwenden Sie ein Netzteil mit mindestens 1 A.</strong> Versorgen Sie das Display über die USB-C-Buchse mit einem Steckernetzteil (USB-Netzteil), das mindestens 1 A liefern kann. Ein schwächeres Netzteil oder ein dünnes bzw. langes Kabel kann dazu führen, dass das Display flackert oder verzögert reagiert (siehe <a href="#troubleshooting">Kapitel 8</a>).</li>
+</ul>
+
+<h3>1.3 Das Display</h3>
+<p>
+  Die Tasten, der USB-Anschluss und die Antenne befinden sich auf der <strong>rechten Seite</strong> des Displaygehäuses, wenn Sie auf die Vorderseite des Displays schauen.
+  Die folgende Abbildung zeigt diese Seite, wobei die Vorderseite des Displays links liegt. Die drei runden Tasten sind von oben nach unten <kbd>UP</kbd>, <kbd>DOWN</kbd> und <kbd>RESET</kbd>.
+  <kbd>RESET</kbd> setzt das gesamte Gerät einschließlich der Timer-Verbindung zurück; das Display merkt sich dabei den gespeicherten Timer. Siehe <a href="#controls">Kapitel 3</a>.
+  Die USB-C-Buchse darunter versorgt das Display mit Strom. Die Antenne sitzt auf dem Anschluss oben und zeigt nach oben.
+</p>
+
+<figure>
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 1100" width="270" role="img"
+       aria-label="Rechte Seite des Displays mit Antenne, drei Tasten und einer USB-C-Buchse"
+       font-family="Segoe UI, Helvetica, Arial, sans-serif">
+    <!-- housing -->
+    <rect x="52" y="125" width="233" height="950" rx="10" fill="#d9dde2" stroke="#2b2f33" stroke-width="3"/>
+    <line x1="105" y1="125" x2="105" y2="320" stroke="#2b2f33" stroke-width="2"/>
+    <line x1="105" y1="865" x2="105" y2="1075" stroke="#2b2f33" stroke-width="2"/>
+    <line x1="175" y1="125" x2="175" y2="1075" stroke="#2b2f33" stroke-width="2"/>
+    <!-- block that holds the front faceplate -->
+    <rect x="52" y="320" width="80" height="545" fill="#c3c8ce" stroke="#2b2f33" stroke-width="3"/>
+
+    <!-- antenna -->
+    <g transform="rotate(-4 225 240)">
+      <rect x="211" y="25" width="28" height="215" rx="12" fill="#222" stroke="#000" stroke-width="2"/>
+    </g>
+    <circle cx="225" cy="240" r="26" fill="#8a9098" stroke="#2b2f33" stroke-width="3"/>
+    <circle cx="225" cy="240" r="11" fill="#2b2f33"/>
+
+    <!-- buttons -->
+    <g stroke="#2b2f33" stroke-width="3">
+      <circle cx="225" cy="365" r="38" fill="#3a3f45"/>
+      <circle cx="225" cy="365" r="27" fill="#c0392b"/>
+      <circle cx="225" cy="475" r="38" fill="#3a3f45"/>
+      <circle cx="225" cy="475" r="27" fill="#c0392b"/>
+      <circle cx="225" cy="583" r="38" fill="#3a3f45"/>
+      <circle cx="225" cy="583" r="27" fill="#c0392b"/>
+    </g>
+
+    <!-- USB-C -->
+    <rect x="209" y="677" width="32" height="56" rx="15" fill="#1b1f24" stroke="#2b2f33" stroke-width="3"/>
+
+    <!-- labels -->
+    <text x="52" y="95" font-size="28" fill="#555">&#9664; Vorderseite</text>
+    <g stroke="#555" stroke-width="2" fill="none">
+      <line x1="262" y1="240" x2="340" y2="240"/>
+      <line x1="268" y1="365" x2="340" y2="365"/>
+      <line x1="268" y1="475" x2="340" y2="475"/>
+      <line x1="268" y1="583" x2="340" y2="583"/>
+      <line x1="248" y1="705" x2="340" y2="705"/>
+    </g>
+    <g font-size="32" fill="#1b1f24" dominant-baseline="middle">
+      <text x="352" y="240">Antenne</text>
+      <text x="352" y="365" font-weight="700">UP</text>
+      <text x="352" y="475" font-weight="700">DOWN</text>
+      <text x="352" y="583" font-weight="700">RESET</text>
+      <text x="352" y="705">USB-C</text>
+    </g>
+  </svg>
+  <figcaption>Abbildung 1. Rechte Seite des Displays. Die Vorderseite des Displays liegt links in der Abbildung.</figcaption>
+</figure>
+
+<h2 id="quickstart" class="page-break">2. Erste Schritte</h2>
+
+<p>
+  Dieses Kapitel führt Sie vom Einschalten des Displays bis zum ersten angezeigten Schuss. Benötigt Ihr Timer eine einmalige Vorbereitung
+  (siehe <a href="#timers">Kapitel 5</a>), führen Sie diese zuerst durch.
+</p>
+
+<ol>
+  <li>Schließen Sie das Display an ein Netzteil mit mindestens 1 A an (siehe <a href="#introduction">Abschnitt 1.2</a>) und schalten Sie es ein. Es zeigt <span class="screen" style="color:#0080ff;min-width:0">IDLE</span>, wenn kein Timer zum Verbinden vorhanden ist.
+      Kennt es bereits einen Timer, zeigt es <span class="screen" style="color:#ff0;min-width:0">SCAN</span>, während es versucht, ihn zu erreichen, wie in <a href="#reconnect">Kapitel 7</a> beschrieben.</li>
+  <li>Schalten Sie Ihren Schießtimer ein und stellen Sie sicher, dass die Bluetooth-Funktion aktiv ist.</li>
+  <li>Drücken Sie <kbd>UP</kbd> am Display. Das Display zeigt <span class="screen" style="color:#ff0;min-width:0">SCAN</span> und sucht bis zu 10 Sekunden lang.</li>
+  <li>Findet das Display Ihren Timer, verbindet es sich und zeigt <span class="screen" style="color:#0f0;min-width:0">CONN</span>. Das Display ist nun bereit.</li>
+  <li>Wenn Sie einen SpecialPie- oder Double-Alpha-EDGE-Timer verwenden und einen Countdown vor dem Startsignal wünschen, stellen Sie ihn jetzt mit <kbd>UP</kbd> und <kbd>DOWN</kbd> ein (siehe <a href="#controls">Kapitel 3</a>).</li>
+  <li>Starten Sie den Timer wie gewohnt. Das Display folgt dem Timer ab diesem Zeitpunkt, wie in <a href="#display">Kapitel 4</a> beschrieben.</li>
+</ol>
+
+<div class="callout note">
+  <p><span class="label">Hinweis</span></p>
+  <p>
+    Sie müssen <kbd>UP</kbd> zum Suchen nur bei der ersten Verwendung eines Timers oder beim Wechsel zu einem anderen Timer drücken.
+    Bei späteren Einsätzen verbindet sich das Display beim Einschalten selbstständig mit dem zuletzt verwendeten Timer.
+  </p>
+</div>
+
+<h2 id="controls" class="page-break">3. Bedienung der Tasten</h2>
+
+<p>
+  Sie bedienen das Display mit den Tasten <kbd>UP</kbd> und <kbd>DOWN</kbd> auf der rechten Seite (siehe <a href="#introduction">Abbildung 1</a>). Ihre Funktion hängt davon ab, ob ein Timer verbunden ist und um welchen Timertyp es sich handelt.
+  Die dritte Taste, <kbd>RESET</kbd>, setzt das gesamte Gerät zurück, genauso wie Aus- und Wiedereinschalten. Das Display merkt sich den letzten Timer und verbindet sich erneut mit ihm, der eingegebene Countdown wird jedoch auf 0 zurückgesetzt.
+</p>
+
+<table>
+  <thead><tr><th>Situation</th><th><kbd>UP</kbd></th><th><kbd>DOWN</kbd></th></tr></thead>
+  <tbody>
+    <tr><td>Kein Timer verbunden</td><td>Startet die Suche nach einem Timer (bis zu 10 Sekunden).</td><td>Keine Funktion.</td></tr>
+    <tr><td>SpecialPie oder Double Alpha EDGE verbunden</td><td>Erhöht den Countdown um eine Sekunde, bis maximal 999 Sekunden.</td><td>Verringert den Countdown um eine Sekunde, bis minimal 0.</td></tr>
+    <tr><td>Shooters Global oder AMG Commander verbunden</td><td>Keine Funktion.</td><td>Keine Funktion.</td></tr>
+  </tbody>
+</table>
+
+<h3>3.1 Den Countdown einstellen</h3>
+<p>
+  Einige Timer teilen dem Display nicht mit, wie lang ihre Startverzögerung ist. Bei diesen Timern (SpecialPie und Double Alpha EDGE)
+  geben Sie die Verzögerung selbst ein. Jeder Druck auf <kbd>UP</kbd> oder <kbd>DOWN</kbd> ändert den Wert um eine Sekunde, und das Display zeigt den Wert an, den es verwenden wird:
+</p>
+<table>
+  <tbody>
+    <tr>
+      <td style="width:12rem"><div class="screen"><span style="font-size:0.8em">READY</span><br><span style="color:#ff0;font-size:1.6em">5.0</span></div></td>
+      <td>
+        Ein Countdown von 5 Sekunden. Wenn Sie den Timer starten, zählt das Display von diesem Wert herunter.
+        Stellen Sie den Wert passend zur am Timer eingestellten Startverzögerung ein.
+      </td>
+    </tr>
+  </tbody>
+</table>
+<p>
+  Stellen Sie den Countdown auf 0, zeigt das Display wieder <span class="screen" style="color:#0f0;min-width:0">CONN</span> und keinen Countdown an.
+</p>
+
+<div class="callout note">
+  <p><span class="label">Hinweis</span></p>
+  <p>Der eingegebene Countdown-Wert wird nicht gespeichert. Er wird beim Ausschalten des Displays auf 0 zurückgesetzt. Geben Sie ihn daher nach jedem Einschalten erneut ein.</p>
+</div>
+
+<h2 id="display" class="page-break">4. Das Display ablesen</h2>
+
+<p>
+  Das Display hat nur wenige Bildschirme. Dieses Kapitel zeigt, wie jeder aussieht und was er bedeutet.
+</p>
+
+<h3>4.1 Statusanzeigen</h3>
+<p>Diese Anzeigen zeigen, was das Display vor und zwischen den Schussserien macht.</p>
+<table>
+  <thead><tr><th>Anzeige</th><th>Farbe</th><th>Bedeutung</th></tr></thead>
+  <tbody>
+    <tr><td><code>IDLE</code></td><td><span class="swatch" style="background:#0080ff"></span>Blau</td><td>Es ist kein Timer verbunden. Drücken Sie <kbd>UP</kbd>, um nach einem zu suchen. Ging eine Verbindung während des Betriebs verloren, versucht das Display automatisch, sich neu zu verbinden (siehe <a href="#reconnect">Kapitel 7</a>).</td></tr>
+    <tr><td><code>SCAN</code></td><td><span class="swatch" style="background:#ff0"></span>Gelb</td><td>Das Display sucht nach einem Timer oder verbindet sich mit dem Timer, den es kennt.</td></tr>
+    <tr><td><code>CONN</code></td><td><span class="swatch" style="background:#0f0"></span>Grün</td><td>Das Display ist verbunden und bereit. Es wartet darauf, dass der Timer startet.</td></tr>
+    <tr><td><code>FAIL</code></td><td><span class="swatch" style="background:#f00"></span>Rot</td><td>Die Verbindung konnte nicht hergestellt werden. Drücken Sie <kbd>UP</kbd>, um erneut zu suchen. Tritt dies wiederholt auf, siehe <a href="#troubleshooting">Kapitel 8</a>.</td></tr>
+  </tbody>
+</table>
+
+<h3>4.2 Die Countdown-Anzeige</h3>
+<p>
+  Die Countdown-Anzeige zeigt das Wort <code>READY</code> über einer gelben Zeit. Sie sehen sie in zwei Situationen:
+</p>
+<ul>
+  <li><strong>Während Sie den Countdown einstellen.</strong> Bei SpecialPie- und Double-Alpha-EDGE-Timern zeigt die Anzeige den Wert, den Sie mit <kbd>UP</kbd> und <kbd>DOWN</kbd> eingegeben haben.</li>
+  <li><strong>Während der Timer bis zum Startsignal herunterzählt.</strong> Das Display zählt in Zehntelsekunden herunter. Bei einem Shooters-Global-Timer stammt der Wert vom Timer selbst.</li>
+</ul>
+<p>
+  Erreicht der Countdown null, verschwindet das Wort <code>READY</code> und das Display zeigt <code>0.0</code>, bis der Timer sein Startsignal gibt.
+  Haben Sie den Countdown auf 0 gestellt, wird kein Countdown angezeigt und das Display wechselt direkt zur Laufanzeige.
+</p>
+
+<h3>4.3 Die Laufanzeige</h3>
+<p>Sobald der Timer gestartet ist, zeigt das Display die Laufanzeige. Sie besteht aus zwei Zeilen:</p>
+<table>
+  <tbody>
+    <tr><td style="width:12rem"><div class="screen"><span style="font-size:0.8em">#3</span><br><span style="color:#0f0;font-size:1.6em">12.45</span></div></td>
+        <td>
+          <ul style="margin:0">
+            <li><strong>Obere Zeile, weiß:</strong> die Nummer des Schusses, zum Beispiel <code>#3</code>.</li>
+            <li><strong>Untere Zeile, grün:</strong> die Zeit dieses Schusses in Sekunden, gezählt ab dem Startsignal. Es können Zeiten bis 999,99 Sekunden angezeigt werden.</li>
+          </ul>
+        </td></tr>
+  </tbody>
+</table>
+<p>
+  Jedes Mal, wenn der Timer einen neuen Schuss erkennt, werden Nummer und Zeit aktualisiert, und die Zeit leuchtet kurz <span class="swatch" style="background:#f00"></span><strong>rot</strong>
+  (etwa eine Fünftelsekunde), bevor sie wieder grün wird. Dieses Aufblitzen macht jeden Schuss sichtbar, auch vom Rand des Schießstands aus.
+</p>
+
+<div class="callout note">
+  <p><span class="label">Hinweis</span></p>
+  <p>
+    Die untere Zeile zeigt die Zeit des <em>letzten Schusses</em>. Sie ist keine Stoppuhr, die zwischen den Schüssen weiterläuft.
+    Das Display zeigt immer die vom Timer gemeldeten Werte an und weicht daher nie von der Anzeige des Timers ab.
+  </p>
+</div>
+
+<h3>4.4 Die Stopp-Anzeige und der rote Rand</h3>
+<p>
+  Wenn der Timer stoppt, behält das Display die letzte Schussnummer und Zeit bei, damit das Ergebnis nach der Serie abgelesen werden kann.
+  Um zu zeigen, dass der Timer nicht mehr läuft, erscheint ein dünner <span class="swatch" style="background:#800000"></span>dunkelroter Rand um den Displayrand.
+</p>
+<table>
+  <thead><tr><th>Roter Rand</th><th>Wann er gilt</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Angezeigt</strong></td><td>Der Timer wurde gestoppt. Bei einem Double-Alpha-EDGE-Timer wird der Rand auch angezeigt, solange der Timer <em>stummgeschaltet</em> ist.</td></tr>
+    <tr><td><strong>Nicht angezeigt</strong></td><td>Während des Countdowns, solange der Timer läuft und, bei einem Double-Alpha-EDGE-Timer, nachdem die Stummschaltung des Timers <em>aufgehoben</em> wurde.</td></tr>
+  </tbody>
+</table>
+
+<h3>4.5 Eine typische Schussserie</h3>
+<p>Eine normale Schussserie durchläuft die Anzeigen in dieser Reihenfolge:</p>
+<ol>
+  <li><strong>Bereit.</strong> Das Display zeigt <code>CONN</code> und wartet.</li>
+  <li><strong>Countdown (optional).</strong> Nachdem Sie den Timer gestartet haben, zeigt das Display <code>READY</code> und zählt herunter, sofern für Ihren Timer ein Countdown verfügbar ist.</li>
+  <li><strong>Startsignal.</strong> Die Laufanzeige erscheint. Schussnummer und Zeit werden zurückgesetzt.</li>
+  <li><strong>Schüsse.</strong> Jeder Schuss aktualisiert Nummer und Zeit, mit einem kurzen roten Aufblitzen.</li>
+  <li><strong>Stopp.</strong> Die letzten Werte bleiben auf dem Display stehen und ein roter Rand erscheint.</li>
+</ol>
+<p>Um eine weitere Serie zu schießen, starten Sie den Timer erneut. Das Display setzt sich automatisch zurück.</p>
+
+<h2 id="timers" class="page-break">5. Ihren Timer einrichten</h2>
+
+<p>
+  Alle unterstützten Timer funktionieren mit demselben Display, aber jeder hat seine Besonderheiten.
+  Dieses Kapitel beschreibt für jeden Timer, was Sie vor der ersten Benutzung vorbereiten müssen und wie sich das Display während einer Serie verhält.
+  Sie müssen nur den Abschnitt zu dem Timer lesen, den Sie besitzen.
+</p>
+
+<div class="timer-card" id="specialpie">
+  <h3>5.1 SpecialPie SP M1A2</h3>
+  <p>Der SpecialPie-Timer meldet sich als <code>SP M1A2…</code>. Er benötigt weder Kopplung noch Vorbereitung, sodass Sie das Display sofort verbinden können.</p>
+
+  <h4>Einen Countdown verwenden</h4>
+  <p>
+    Der SpecialPie-Timer teilt dem Display nicht mit, wie lang seine Startverzögerung ist. Wenn Sie einen Countdown am Display sehen möchten,
+    geben Sie die Verzögerung selbst mit <kbd>UP</kbd> und <kbd>DOWN</kbd> ein (siehe <a href="#controls">Abschnitt 3.1</a>), sodass sie der Verzögerung am Timer entspricht.
+    Wenn Sie den Timer starten, zählt das Display von dem eingegebenen Wert herunter.
+  </p>
+  <div class="callout note">
+    <p><span class="label">Hinweis</span></p>
+    <p>
+      Ist der Timer auf eine <em>zufällige</em> Startverzögerung eingestellt, kann das Display die genaue Länge nicht im Voraus kennen. Der Countdown ist dann nur eine Annäherung.
+      Das Display wechselt zur Laufanzeige, sobald der erste Schuss gemeldet wird.
+    </p>
+  </div>
+
+  <h4>Was das Display zeigt</h4>
+  <ul>
+    <li><strong>Start:</strong> Schussnummer und Zeit werden zurückgesetzt und der Countdown beginnt (oder die Laufanzeige erscheint, wenn der Countdown 0 ist).</li>
+    <li><strong>Schuss:</strong> Nummer und Zeit werden aktualisiert, mit rotem Aufblitzen.</li>
+    <li><strong>Stopp:</strong> Die letzten Werte bleiben mit rotem Rand auf dem Display.</li>
+  </ul>
+</div>
+
+<div class="timer-card" id="sg">
+  <h3>5.2 Shooters Global SG-SST</h3>
+  <p>Der Shooters-Global-Timer meldet sich als <code>SG-SST…</code> gefolgt von der Seriennummer Ihres Geräts.</p>
+
+  <div class="callout important">
+    <p><span class="label">Kopplung erforderlich</span></p>
+    <p>
+      Dieser Timer erfordert eine Bluetooth-Kopplung. Wenn sich das Display zum ersten Mal verbindet, zeigt der Timer auf seinem eigenen Bildschirm einen numerischen Bestätigungscode an.
+      <strong>Bestätigen Sie den Code innerhalb von 60 Sekunden am Timer.</strong> Bestätigen Sie nicht rechtzeitig, zeigt das Display <code>FAIL</code> und Sie müssen <kbd>UP</kbd> drücken, um es erneut zu versuchen.
+    </p>
+  </div>
+
+  <h4>Countdown</h4>
+  <p>
+    Der Shooters-Global-Timer meldet die Länge seiner Startverzögerung, sobald Sie ihn starten. Das Display zeigt den Countdown daher automatisch an,
+    und Sie müssen nichts eingeben. Aus diesem Grund haben <kbd>UP</kbd> und <kbd>DOWN</kbd> bei diesem Timer keine Funktion.
+  </p>
+
+  <h4>Was das Display zeigt</h4>
+  <ul>
+    <li><strong>Scharf:</strong> der Countdown mit der vom Timer gemeldeten Verzögerung.</li>
+    <li><strong>Startsignal:</strong> die Laufanzeige erscheint und Schussnummer und Zeit werden zurückgesetzt.</li>
+    <li><strong>Schuss:</strong> Nummer und Zeit werden aktualisiert, mit rotem Aufblitzen. Die Schussnummer wird vom Timer übernommen, sobald sie verfügbar ist.</li>
+    <li><strong>Stopp:</strong> Die letzten Werte bleiben mit rotem Rand auf dem Display.</li>
+  </ul>
+
+  <h4>Wenn die Kopplung nicht gelingt</h4>
+  <ol>
+    <li>Entfernen Sie eine frühere Kopplung des Displays aus dem Timer.</li>
+    <li>Schalten Sie Timer und Display aus und wieder ein.</li>
+    <li>Drücken Sie <kbd>UP</kbd>, um zu suchen, und bestätigen Sie den Code am Timer, sobald er erscheint.</li>
+  </ol>
+</div>
+
+<div class="timer-card" id="edge">
+  <h3>5.3 Double Alpha Academy EDGE</h3>
+  <p>Der EDGE-Timer meldet sich als <code>EDGE</code> gefolgt von sechs Ziffern. Er benötigt keine Bluetooth-Kopplung.</p>
+
+  <div class="callout important">
+    <p><span class="label">Timer einmal mit der offiziellen App verbinden</span></p>
+    <p>
+      Einige EDGE-Timer senden keine Ereignisse an das Display, bis sie mindestens einmal mit der offiziellen Double-Alpha-App verbunden wurden.
+      Ein Timer, der gerade zurückgesetzt wurde, ignoriert möglicherweise auch den ersten Verbindungsversuch des Displays.
+    </p>
+    <p>Bevor Sie den EDGE zum ersten Mal mit dem Display verwenden:</p>
+    <ol>
+      <li>Verbinden Sie den Timer mit der offiziellen Double-Alpha-App auf Ihrem Smartphone.</li>
+      <li>Schließen Sie die App oder trennen Sie sie vom Timer.</li>
+      <li>Verbinden Sie das Display wie in <a href="#quickstart">Kapitel 2</a> beschrieben mit dem Timer.</li>
+    </ol>
+    <p>Der Timer akzeptiert jeweils nur eine Bluetooth-Verbindung, daher muss die App getrennt sein, bevor sich das Display verbinden kann.</p>
+  </div>
+
+  <h4>Was beim Verbinden des Displays geschieht</h4>
+  <p>
+    Nach dem Verbindungsaufbau sendet das Display dem Timer eine kurze Startnachricht, wartet eine Zehntelsekunde und sendet dann einen Stoppbefehl.
+    Das hilft dem Timer, mit der Meldung von Ereignissen zu beginnen. Sie müssen nichts tun, bemerken aber möglicherweise, dass sich der Timer kurz so verhält, als wäre eine Serie gestoppt worden.
+  </p>
+
+  <h4>Einen Countdown verwenden</h4>
+  <p>
+    Der EDGE teilt dem Display nicht mit, wie lang seine Startverzögerung ist. Sie geben die Verzögerung daher selbst mit <kbd>UP</kbd> und <kbd>DOWN</kbd> ein
+    (siehe <a href="#controls">Abschnitt 3.1</a>), passend zur am Timer eingestellten Verzögerung. Beachten Sie Folgendes:
+  </p>
+  <ul>
+    <li>Der Countdown beginnt, wenn Sie den Timer starten.</li>
+    <li>Das Startsignal beendet den Countdown. Die Laufanzeige erscheint in diesem Moment, auch wenn der eingegebene Wert nicht genau war.</li>
+    <li>Verwendet der Timer eine zufällige Startverzögerung, ist der Countdown nur eine Annäherung.</li>
+    <li>Direkt nach einem Stopp meldet der Timer, dass er für die nächste Serie bereit ist. Das Display ignoriert diese Meldung, damit nicht von selbst ein Countdown startet.</li>
+  </ul>
+
+  <h4>Die Taste am Timer: Stopp oder Stummschaltung</h4>
+  <p>
+    Je nach Gerät beendet die Taste am EDGE entweder die Serie oder schaltet den Timer nur stumm. Das Display folgt dem, was der Timer meldet:
+  </p>
+  <table>
+    <thead><tr><th>Timer-Ereignis</th><th>Was das Display zeigt</th></tr></thead>
+    <tbody>
+      <tr><td>Start</td><td>Die Laufanzeige, ohne Rand.</td></tr>
+      <tr><td>Stummschalten</td><td>Der rote Rand erscheint, wie bei einem Stopp.</td></tr>
+      <tr><td>Stummschaltung aufheben</td><td>Der rote Rand verschwindet und die Laufanzeige wird fortgesetzt.</td></tr>
+      <tr><td>Stopp</td><td>Der rote Rand erscheint.</td></tr>
+    </tbody>
+  </table>
+  <div class="callout note">
+    <p><span class="label">Hinweis</span></p>
+    <p>Wird ein Schuss gemeldet, während der Timer stummgeschaltet ist, verschwindet der rote Rand ebenfalls.</p>
+  </div>
+</div>
+
+<div class="timer-card" id="amg">
+  <h3>5.4 AMG Lab Commander</h3>
+  <p>Der Commander meldet sich als <code>AMG Lab…</code>, zum Beispiel <code>AMG Lab COMM 1FD3</code>. Er benötigt keine Bluetooth-Kopplung.</p>
+
+  <div class="callout important">
+    <p><span class="label">BLE push einschalten</span></p>
+    <p>
+      In der Standardkonfiguration sendet der Commander keine Schussinformationen per Bluetooth. Das Display kann nichts anzeigen, solange die Einstellung
+      <strong>BLE push</strong> im erweiterten Menü des Timers nicht eingeschaltet ist. Gehen Sie dazu wie folgt vor:
+    </p>
+    <ol>
+      <li>Schalten Sie den Timer aus.</li>
+      <li>Schalten Sie den Timer wieder ein, während Sie die Taste <kbd>M</kbd> gedrückt halten. Dadurch öffnet sich das erweiterte Menü.</li>
+      <li>Suchen Sie die Einstellung <em>BLE push</em> und schalten Sie sie ein.</li>
+      <li>Verlassen Sie das Menü, um zum normalen Betrieb zurückzukehren.</li>
+    </ol>
+    <p>
+      Der genaue Menüaufbau kann sich je nach Firmware-Version unterscheiden. Schlagen Sie im Benutzerhandbuch Ihres Commanders nach, wenn Sie die Einstellung nicht finden.
+      Die Einstellung bleibt eingeschaltet, bis Sie sie ändern, Sie müssen dies also nur einmal tun.
+    </p>
+  </div>
+  <p>Stellen Sie sicher, dass während der Nutzung des Displays keine andere App mit dem Commander verbunden ist, da der Timer möglicherweise nur eine Verbindung akzeptiert.</p>
+
+  <h4>Kein Countdown</h4>
+  <p>
+    Der Commander sendet seine Startnachricht im Moment des Startsignals. Er meldet weder, dass ein Start angefordert wurde, noch die Länge der Verzögerung.
+    Deshalb kann das Display für diesen Timer keinen Countdown anzeigen, und <kbd>UP</kbd> und <kbd>DOWN</kbd> haben keine Funktion.
+    Das Display zeigt <code>CONN</code>, bis das Startsignal ertönt.
+  </p>
+
+  <h4>Was das Display zeigt</h4>
+  <ul>
+    <li><strong>Startsignal:</strong> die Laufanzeige erscheint und Schussnummer und Zeit werden zurückgesetzt.</li>
+    <li><strong>Schuss:</strong> Nummer und Zeit werden aktualisiert, mit rotem Aufblitzen.</li>
+    <li><strong>Stopp:</strong> Die letzten Werte bleiben mit rotem Rand auf dem Display.</li>
+  </ul>
+</div>
+
+<h2 id="comparison" class="page-break">6. Die Timer im Vergleich</h2>
+<p>Die folgende Tabelle fasst die Unterschiede zwischen den unterstützten Timern zusammen.</p>
+<table>
+  <thead>
+    <tr><th></th><th>SpecialPie</th><th>Shooters Global</th><th>Double Alpha EDGE</th><th>AMG Commander</th></tr>
+  </thead>
+  <tbody>
+    <tr><th>Bluetooth-Kopplung</th><td>Nein</td><td><strong>Ja</strong>, am Timer bestätigen</td><td>Nein</td><td>Nein</td></tr>
+    <tr><th>Einmalige Vorbereitung</th><td>Keine</td><td>Keine</td><td><strong>Einmal mit der offiziellen App verbinden</strong></td><td><strong>BLE push einschalten</strong></td></tr>
+    <tr><th>Countdown</th><td>Von Ihnen eingegeben</td><td>Automatisch</td><td>Von Ihnen eingegeben</td><td>Nicht verfügbar</td></tr>
+    <tr><th>Countdown beginnt</th><td>Beim Start des Timers</td><td>Beim Start des Timers</td><td>Beim Start des Timers</td><td>–</td></tr>
+    <tr><th>Laufanzeige erscheint</th><td>Beim ersten Schuss (oder beim Start, wenn der Countdown 0 ist)</td><td>Beim Startsignal</td><td>Beim Startsignal</td><td>Beim Startsignal</td></tr>
+    <tr><th>Roter Rand bei Stummschaltung</th><td>–</td><td>–</td><td>Ja</td><td>–</td></tr>
+    <tr><th><kbd>UP</kbd> / <kbd>DOWN</kbd> ändern den Countdown</th><td>Ja</td><td>Nein</td><td>Ja</td><td>Nein</td></tr>
+  </tbody>
+</table>
+
+<h2 id="reconnect" class="page-break">7. Verbinden, Wechseln und erneutes Verbinden</h2>
+
+<h3>7.1 Beim Einschalten des Displays</h3>
+<p>
+  Hat sich das Display schon einmal mit einem Timer verbunden, versucht es nach dem Einschalten etwa drei Sekunden lang, diesen Timer zu erreichen, und zeigt dabei <code>SCAN</code>.
+  Gelingt das, zeigt das Display <code>CONN</code>. Gelingt es nicht, zeigt es <code>FAIL</code> oder <code>IDLE</code>, und Sie können <kbd>UP</kbd> drücken, um nach einem Timer zu suchen.
+</p>
+
+<h3>7.2 Nach einem Timer suchen</h3>
+<p>
+  Drücken Sie <kbd>UP</kbd>, solange kein Timer verbunden ist. Das Display sucht bis zu 10 Sekunden lang und verbindet sich mit dem ersten unterstützten Timer, den es findet.
+  Sind mehrere unterstützte Timer in der Nähe eingeschaltet, verbindet sich das Display möglicherweise mit einem, den Sie nicht beabsichtigt haben. Schalten Sie die anderen vor der Suche aus.
+</p>
+
+<h3>7.3 Wenn die Verbindung verloren geht</h3>
+<p>
+  Wird die Verbindung zum Timer während des Betriebs unterbrochen, zum Beispiel weil der Timer ausgeschaltet oder außer Reichweite gebracht wurde, kehrt das Display zu <code>IDLE</code> zurück
+  und versucht automatisch alle 10 Sekunden, sich wieder mit demselben Timer zu verbinden. Bei jedem Versuch zeigt es kurz <code>SCAN</code>.
+  Sobald der Timer wieder verfügbar ist, zeigt das Display <code>CONN</code> und ist bereit, weiterzumachen.
+</p>
+
+<h3>7.4 Zu einem anderen Timer wechseln</h3>
+<p>
+  Schalten Sie den Timer aus, den das Display verwendet hat, und drücken Sie dann <kbd>UP</kbd>, um nach dem neuen zu suchen.
+  Nach erfolgreicher Verbindung merkt sich das Display den neuen Timer anstelle des alten.
+</p>
+
+<h2 id="troubleshooting" class="page-break">8. Fehlerbehebung</h2>
+<p>Funktioniert etwas nicht wie beschrieben, suchen Sie das Symptom in der folgenden Tabelle.</p>
+<table class="allow-break">
+  <thead><tr><th>Symptom</th><th>Mögliche Ursache und Abhilfe</th></tr></thead>
+  <tbody>
+    <tr><td>Das Display flackert, das Bild ist instabil oder das Display reagiert träge</td><td>Das Netzteil ist wahrscheinlich zu schwach. Prüfen Sie die auf dem Steckernetzteil (USB-Netzteil) aufgedruckte Leistung. Sie muss mindestens 1 A betragen. Verwenden Sie ein Netzteil mit 1 A oder mehr und ein kurzes, hochwertiges USB-Kabel. Versorgen Sie das Display nicht aus einer schwachen Quelle wie dem USB-Anschluss eines Monitors oder Hubs, der keine 1 A liefern kann.</td></tr>
+    <tr><td>Das Display reagiert nicht auf die Tasten, zeigt einen falschen oder eingefrorenen Bildschirm oder verbindet sich nicht mit dem Timer</td><td>Drücken Sie die Taste <kbd>RESET</kbd> auf der rechten Seite des Displays (siehe <a href="#introduction">Abbildung 1</a>). Dadurch wird das gesamte Gerät zurückgesetzt, genauso wie durch Aus- und Wiedereinschalten. Das Display behält den gespeicherten Timer und versucht, sich erneut mit ihm zu verbinden. Der eingegebene Countdown wird auf 0 zurückgesetzt. Geben Sie ihn bei Bedarf erneut ein.</td></tr>
+    <tr><td>Das Display zeigt <code>SCAN</code> und kehrt dann zu <code>IDLE</code> zurück</td><td>Der Timer ist ausgeschaltet, zu weit entfernt oder sendet nicht. Schalten Sie ihn ein, stellen Sie ihn näher und drücken Sie erneut <kbd>UP</kbd>. Halten Sie nach Möglichkeit Sichtkontakt zwischen Display und Timer, da die Reichweite je nach Timer unterschiedlich ist. Stellen Sie sicher, dass kein anderes Gerät, etwa eine Smartphone-App, mit dem Timer verbunden ist.</td></tr>
+    <tr><td><code>FAIL</code> bei einem Shooters-Global-Timer</td><td>Der Kopplungscode wurde nicht innerhalb von 60 Sekunden am Timer bestätigt, oder es besteht eine alte Kopplung. Bestätigen Sie den Code, wenn er angezeigt wird, oder entfernen Sie die alte Kopplung aus dem Timer (siehe <a href="#sg">Abschnitt 5.2</a>).</td></tr>
+    <tr><td><code>CONN</code> wird angezeigt, aber bei Schüssen passiert nichts (AMG Commander)</td><td>BLE push ist ausgeschaltet. Schalten Sie es im erweiterten Menü ein (siehe <a href="#amg">Abschnitt 5.4</a>).</td></tr>
+    <tr><td><code>CONN</code> wird angezeigt, aber bei Schüssen passiert nichts (Double Alpha EDGE)</td><td>Verbinden Sie den Timer einmal mit der offiziellen Double-Alpha-App, trennen Sie die App und verbinden Sie das Display erneut (siehe <a href="#edge">Abschnitt 5.3</a>).</td></tr>
+    <tr><td>Der Countdown passt nicht zum Startsignal des Timers</td><td>Bei SpecialPie- und Double-Alpha-EDGE-Timern geben Sie den Countdown selbst ein. Passen Sie ihn mit <kbd>UP</kbd> und <kbd>DOWN</kbd> an. Verwendet der Timer eine zufällige Verzögerung, kann der Countdown nur eine Annäherung sein.</td></tr>
+    <tr><td>Es gibt überhaupt keinen Countdown (AMG Commander)</td><td>Das ist normal. Der Commander meldet seine Startverzögerung nicht.</td></tr>
+    <tr><td>Der rote Rand bleibt nach dem Aufheben der Stummschaltung bestehen (Double Alpha EDGE)</td><td>Der Rand verschwindet, wenn der Timer das Aufheben der Stummschaltung, einen Start oder einen Schuss meldet. Prüfen Sie, ob die Taste am Timer die Stummschaltung tatsächlich ein- und ausschaltet.</td></tr>
+    <tr><td>Der Countdown steht nach dem Einschalten auf 0</td><td>Das ist normal. Der eingegebene Countdown wird beim Ausschalten des Displays nicht gespeichert.</td></tr>
+  </tbody>
+</table>
+
+<p class="doc-meta" style="margin-top:3rem">
+  Dieses Handbuch beschreibt die Display-Firmware, die aus <code>src/main_custom.cpp</code> erstellt wird.
+  Das Verhalten der Timer beruht auf ihrer beobachteten Bluetooth-Kommunikation, daher können Änderungen an der Firmware eines Timers beeinflussen, wie er mit dem Display zusammenarbeitet.
+</p>
+
+</body>
+</html>
