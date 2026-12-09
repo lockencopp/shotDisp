@@ -122,7 +122,7 @@
 
 <header>
   <h1>shotDisp Benutzerhandbuch</h1>
-  <div class="subtitle">Ein Bluetooth-Display für die Schießtimer SpecialPie, Shooters Global, Double Alpha EDGE und AMG Lab Commander</div>
+  <div class="subtitle">Ein Bluetooth-Display für die Shottimer SpecialPie, Shooters Global, Double Alpha EDGE und AMG Lab Commander</div>
 </header>
 
 <nav class="toc">
@@ -150,7 +150,7 @@
 
 <p>
   Vielen Dank, dass Sie sich für shotDisp entschieden haben. shotDisp ist ein großes LED-Display, das die Ergebnisse Ihres Schießtimers
-  so anzeigt, dass alle an der Schießlinie sie lesen können. Es verbindet sich drahtlos über Bluetooth Low Energy mit dem Timer
+  so anzeigt, dass alle an der Schützenlinie sie ablesen können. Es verbindet sich drahtlos über Bluetooth Low Energy mit dem Timer
   und zeigt an, was der Timer meldet: die Nummer des aktuellen Schusses und den Zeitpunkt, zu dem er abgegeben wurde.
 </p>
 
@@ -185,7 +185,7 @@
   <li>Das Display kann mit <strong>jeweils einem Timer</strong> verbunden sein.</li>
   <li>Die meisten Timer akzeptieren nur eine Bluetooth-Verbindung. Ist eine Smartphone-App oder ein anderes Gerät mit Ihrem Timer verbunden, kann sich das Display erst verbinden, wenn diese Verbindung getrennt wurde.</li>
   <li>Das Display merkt sich den zuletzt verbundenen Timer und versucht beim Einschalten automatisch, ihn zu erreichen.</li>
-  <li><strong>Halten Sie nach Möglichkeit Sichtkontakt zwischen Display und Timer.</strong> Die Bluetooth-Verbindung funktioniert am besten ohne Hindernisse dazwischen. Die erreichbare Reichweite unterscheidet sich von Timer zu Timer und kann je nach Umgebung schwanken. Testen Sie den Aufbau daher auf Ihrem Schießstand, bevor Sie sich darauf verlassen. Ist die Verbindung unzuverlässig, stellen Sie Timer und Display näher zusammen.</li>
+  <li><strong>Halten Sie nach Möglichkeit freie Sichtlinie zwischen Display und Timer.</strong> Die Bluetooth-Verbindung funktioniert am besten ohne Hindernisse dazwischen. Die erreichbare Reichweite unterscheidet sich von Timer zu Timer und kann je nach Umgebung schwanken. Testen Sie den Aufbau daher auf Ihrem Schießstand, bevor Sie sich darauf verlassen. Ist die Verbindung unzuverlässig, stellen Sie Timer und Display näher zusammen.</li>
   <li><strong>Verwenden Sie ein Netzteil mit mindestens 1 A.</strong> Versorgen Sie das Display über die USB-C-Buchse mit einem Steckernetzteil (USB-Netzteil), das mindestens 1 A liefern kann. Ein schwächeres Netzteil oder ein dünnes bzw. langes Kabel kann dazu führen, dass das Display flackert oder verzögert reagiert (siehe <a href="#troubleshooting">Kapitel 8</a>).</li>
 </ul>
 
@@ -194,7 +194,7 @@
   Die Tasten, der USB-Anschluss und die Antenne befinden sich auf der <strong>rechten Seite</strong> des Displaygehäuses, wenn Sie auf die Vorderseite des Displays schauen.
   Die folgende Abbildung zeigt diese Seite, wobei die Vorderseite des Displays links liegt. Die drei runden Tasten sind von oben nach unten <kbd>UP</kbd>, <kbd>DOWN</kbd> und <kbd>RESET</kbd>.
   <kbd>RESET</kbd> setzt das gesamte Gerät einschließlich der Timer-Verbindung zurück; das Display merkt sich dabei den gespeicherten Timer. Siehe <a href="#controls">Kapitel 3</a>.
-  Die USB-C-Buchse darunter versorgt das Display mit Strom. Die Antenne sitzt auf dem Anschluss oben und zeigt nach oben.
+  Die USB-C-Buchse darunter versorgt das Display mit Strom. Die Antenne ist am oberen Anschluss montiert und zeigt nach oben.
 </p>
 
 <figure>
@@ -372,7 +372,7 @@
   </p>
 </div>
 
-<h3>4.4 Die Stopp-Anzeige und der rote Rand</h3>
+<h3>4.4 Die Anzeige nach dem Anhalten und der rote Rand</h3>
 <p>
   Wenn der Timer stoppt, behält das Display die letzte Schussnummer und Zeit bei, damit das Ergebnis nach der Serie abgelesen werden kann.
   Um zu zeigen, dass der Timer nicht mehr läuft, erscheint ein dünner <span class="swatch" style="background:#800000"></span>dunkelroter Rand um den Displayrand.
@@ -380,8 +380,8 @@
 <table>
   <thead><tr><th>Roter Rand</th><th>Wann er gilt</th></tr></thead>
   <tbody>
-    <tr><td><strong>Angezeigt</strong></td><td>Der Timer wurde gestoppt. Bei einem Double-Alpha-EDGE-Timer wird der Rand auch angezeigt, solange der Timer <em>stummgeschaltet</em> ist.</td></tr>
-    <tr><td><strong>Nicht angezeigt</strong></td><td>Während des Countdowns, solange der Timer läuft und, bei einem Double-Alpha-EDGE-Timer, nachdem die Stummschaltung des Timers <em>aufgehoben</em> wurde.</td></tr>
+    <tr><td><strong>Angezeigt</strong></td><td>Der Timer wurde angehalten. Bei einem Double-Alpha-EDGE-Timer wird der Rand auch angezeigt, solange der Timer im <em>Stummmodus</em> ist.</td></tr>
+    <tr><td><strong>Nicht angezeigt</strong></td><td>Während des Countdowns, solange der Timer läuft und, bei einem Double-Alpha-EDGE-Timer, nachdem der <em>Stummmodus</em> beendet wurde.</td></tr>
   </tbody>
 </table>
 
@@ -394,7 +394,7 @@
   <li><strong>Schüsse.</strong> Jeder Schuss aktualisiert Nummer und Zeit, mit einem kurzen roten Aufblitzen.</li>
   <li><strong>Stopp.</strong> Die letzten Werte bleiben auf dem Display stehen und ein roter Rand erscheint.</li>
 </ol>
-<p>Um eine weitere Serie zu schießen, starten Sie den Timer erneut. Das Display setzt sich automatisch zurück.</p>
+<p>Starten Sie den Timer erneut, um eine weitere Serie zu beginnen. Das Display setzt die Anzeige automatisch zurück.</p>
 
 <h2 id="timers" class="page-break">5. Ihren Timer einrichten</h2>
 
@@ -450,7 +450,7 @@
 
   <h4>Was das Display zeigt</h4>
   <ul>
-    <li><strong>Scharf:</strong> der Countdown mit der vom Timer gemeldeten Verzögerung.</li>
+    <li><strong>Bereit:</strong> der Countdown mit der vom Timer gemeldeten Verzögerung.</li>
     <li><strong>Startsignal:</strong> die Laufanzeige erscheint und Schussnummer und Zeit werden zurückgesetzt.</li>
     <li><strong>Schuss:</strong> Nummer und Zeit werden aktualisiert, mit rotem Aufblitzen. Die Schussnummer wird vom Timer übernommen, sobald sie verfügbar ist.</li>
     <li><strong>Stopp:</strong> Die letzten Werte bleiben mit rotem Rand auf dem Display.</li>
@@ -501,22 +501,22 @@
     <li>Direkt nach einem Stopp meldet der Timer, dass er für die nächste Serie bereit ist. Das Display ignoriert diese Meldung, damit nicht von selbst ein Countdown startet.</li>
   </ul>
 
-  <h4>Die Taste am Timer: Stopp oder Stummschaltung</h4>
+  <h4>Die Taste am Timer: Anhalten oder Stummmodus</h4>
   <p>
-    Je nach Gerät beendet die Taste am EDGE entweder die Serie oder schaltet den Timer nur stumm. Das Display folgt dem, was der Timer meldet:
+    Je nach Gerät beendet die Taste am EDGE entweder die Serie oder aktiviert nur den Stummmodus. Das Display folgt dem, was der Timer meldet:
   </p>
   <table>
     <thead><tr><th>Timer-Ereignis</th><th>Was das Display zeigt</th></tr></thead>
     <tbody>
       <tr><td>Start</td><td>Die Laufanzeige, ohne Rand.</td></tr>
-      <tr><td>Stummschalten</td><td>Der rote Rand erscheint, wie bei einem Stopp.</td></tr>
-      <tr><td>Stummschaltung aufheben</td><td>Der rote Rand verschwindet und die Laufanzeige wird fortgesetzt.</td></tr>
+      <tr><td>Stummmodus einschalten</td><td>Der rote Rand erscheint, wie nach einem Stopp.</td></tr>
+      <tr><td>Stummmodus beenden</td><td>Der rote Rand verschwindet und die Laufanzeige wird fortgesetzt.</td></tr>
       <tr><td>Stopp</td><td>Der rote Rand erscheint.</td></tr>
     </tbody>
   </table>
   <div class="callout note">
     <p><span class="label">Hinweis</span></p>
-    <p>Wird ein Schuss gemeldet, während der Timer stummgeschaltet ist, verschwindet der rote Rand ebenfalls.</p>
+    <p>Wird ein Schuss gemeldet, während der Timer im Stummmodus ist, verschwindet der rote Rand ebenfalls.</p>
   </div>
 </div>
 
@@ -538,7 +538,7 @@
     </ol>
     <p>
       Der genaue Menüaufbau kann sich je nach Firmware-Version unterscheiden. Schlagen Sie im Benutzerhandbuch Ihres Commanders nach, wenn Sie die Einstellung nicht finden.
-      Die Einstellung bleibt eingeschaltet, bis Sie sie ändern, Sie müssen dies also nur einmal tun.
+      Die Einstellung bleibt eingeschaltet, bis Sie sie ändern. Die Einrichtung ist daher nur einmal erforderlich.
     </p>
   </div>
   <p>Stellen Sie sicher, dass während der Nutzung des Displays keine andere App mit dem Commander verbunden ist, da der Timer möglicherweise nur eine Verbindung akzeptiert.</p>
@@ -570,7 +570,7 @@
     <tr><th>Countdown</th><td>Von Ihnen eingegeben</td><td>Automatisch</td><td>Von Ihnen eingegeben</td><td>Nicht verfügbar</td></tr>
     <tr><th>Countdown beginnt</th><td>Beim Start des Timers</td><td>Beim Start des Timers</td><td>Beim Start des Timers</td><td>–</td></tr>
     <tr><th>Laufanzeige erscheint</th><td>Beim ersten Schuss (oder beim Start, wenn der Countdown 0 ist)</td><td>Beim Startsignal</td><td>Beim Startsignal</td><td>Beim Startsignal</td></tr>
-    <tr><th>Roter Rand bei Stummschaltung</th><td>–</td><td>–</td><td>Ja</td><td>–</td></tr>
+    <tr><th>Roter Rand im Stummmodus</th><td>–</td><td>–</td><td>Ja</td><td>–</td></tr>
     <tr><th><kbd>UP</kbd> / <kbd>DOWN</kbd> ändern den Countdown</th><td>Ja</td><td>Nein</td><td>Ja</td><td>Nein</td></tr>
   </tbody>
 </table>
@@ -591,7 +591,7 @@
 
 <h3>7.3 Wenn die Verbindung verloren geht</h3>
 <p>
-  Wird die Verbindung zum Timer während des Betriebs unterbrochen, zum Beispiel weil der Timer ausgeschaltet oder außer Reichweite gebracht wurde, kehrt das Display zu <code>IDLE</code> zurück
+  Wird die Verbindung zum Timer während des Betriebs unterbrochen, zum Beispiel weil der Timer ausgeschaltet wird oder außerhalb der Reichweite ist, kehrt das Display zu <code>IDLE</code> zurück
   und versucht automatisch alle 10 Sekunden, sich wieder mit demselben Timer zu verbinden. Bei jedem Versuch zeigt es kurz <code>SCAN</code>.
   Sobald der Timer wieder verfügbar ist, zeigt das Display <code>CONN</code> und ist bereit, weiterzumachen.
 </p>
@@ -603,19 +603,19 @@
 </p>
 
 <h2 id="troubleshooting" class="page-break">8. Fehlerbehebung</h2>
-<p>Funktioniert etwas nicht wie beschrieben, suchen Sie das Symptom in der folgenden Tabelle.</p>
+<p>Wenn etwas nicht wie beschrieben funktioniert, suchen Sie das Symptom in der folgenden Tabelle.</p>
 <table class="allow-break">
   <thead><tr><th>Symptom</th><th>Mögliche Ursache und Abhilfe</th></tr></thead>
   <tbody>
     <tr><td>Das Display flackert, das Bild ist instabil oder das Display reagiert träge</td><td>Das Netzteil ist wahrscheinlich zu schwach. Prüfen Sie die auf dem Steckernetzteil (USB-Netzteil) aufgedruckte Leistung. Sie muss mindestens 1 A betragen. Verwenden Sie ein Netzteil mit 1 A oder mehr und ein kurzes, hochwertiges USB-Kabel. Versorgen Sie das Display nicht aus einer schwachen Quelle wie dem USB-Anschluss eines Monitors oder Hubs, der keine 1 A liefern kann.</td></tr>
-    <tr><td>Das Display reagiert nicht auf die Tasten, zeigt einen falschen oder eingefrorenen Bildschirm oder verbindet sich nicht mit dem Timer</td><td>Drücken Sie die Taste <kbd>RESET</kbd> auf der rechten Seite des Displays (siehe <a href="#introduction">Abbildung 1</a>). Dadurch wird das gesamte Gerät zurückgesetzt, genauso wie durch Aus- und Wiedereinschalten. Das Display behält den gespeicherten Timer und versucht, sich erneut mit ihm zu verbinden. Der eingegebene Countdown wird auf 0 zurückgesetzt. Geben Sie ihn bei Bedarf erneut ein.</td></tr>
-    <tr><td>Das Display zeigt <code>SCAN</code> und kehrt dann zu <code>IDLE</code> zurück</td><td>Der Timer ist ausgeschaltet, zu weit entfernt oder sendet nicht. Schalten Sie ihn ein, stellen Sie ihn näher und drücken Sie erneut <kbd>UP</kbd>. Halten Sie nach Möglichkeit Sichtkontakt zwischen Display und Timer, da die Reichweite je nach Timer unterschiedlich ist. Stellen Sie sicher, dass kein anderes Gerät, etwa eine Smartphone-App, mit dem Timer verbunden ist.</td></tr>
+    <tr><td>Das Display reagiert nicht auf die Tasten, zeigt einen falschen oder eingefrorenen Bildschirminhalt oder verbindet sich nicht mit dem Timer</td><td>Drücken Sie die Taste <kbd>RESET</kbd> auf der rechten Seite des Displays (siehe <a href="#introduction">Abbildung 1</a>). Dadurch wird das gesamte Gerät zurückgesetzt, genauso wie durch Aus- und Wiedereinschalten. Das Display behält den gespeicherten Timer und versucht, sich erneut mit ihm zu verbinden. Der eingegebene Countdown wird auf 0 zurückgesetzt. Geben Sie ihn bei Bedarf erneut ein.</td></tr>
+    <tr><td>Das Display zeigt <code>SCAN</code> und kehrt dann zu <code>IDLE</code> zurück</td><td>Der Timer ist ausgeschaltet, zu weit entfernt oder sendet nicht. Schalten Sie ihn ein, stellen Sie ihn näher und drücken Sie erneut <kbd>UP</kbd>. Halten Sie nach Möglichkeit freie Sichtlinie zwischen Display und Timer, da die Reichweite je nach Timer unterschiedlich ist. Stellen Sie sicher, dass kein anderes Gerät, etwa eine Smartphone-App, mit dem Timer verbunden ist.</td></tr>
     <tr><td><code>FAIL</code> bei einem Shooters-Global-Timer</td><td>Der Kopplungscode wurde nicht innerhalb von 60 Sekunden am Timer bestätigt, oder es besteht eine alte Kopplung. Bestätigen Sie den Code, wenn er angezeigt wird, oder entfernen Sie die alte Kopplung aus dem Timer (siehe <a href="#sg">Abschnitt 5.2</a>).</td></tr>
     <tr><td><code>CONN</code> wird angezeigt, aber bei Schüssen passiert nichts (AMG Commander)</td><td>BLE push ist ausgeschaltet. Schalten Sie es im erweiterten Menü ein (siehe <a href="#amg">Abschnitt 5.4</a>).</td></tr>
     <tr><td><code>CONN</code> wird angezeigt, aber bei Schüssen passiert nichts (Double Alpha EDGE)</td><td>Verbinden Sie den Timer einmal mit der offiziellen Double-Alpha-App, trennen Sie die App und verbinden Sie das Display erneut (siehe <a href="#edge">Abschnitt 5.3</a>).</td></tr>
     <tr><td>Der Countdown passt nicht zum Startsignal des Timers</td><td>Bei SpecialPie- und Double-Alpha-EDGE-Timern geben Sie den Countdown selbst ein. Passen Sie ihn mit <kbd>UP</kbd> und <kbd>DOWN</kbd> an. Verwendet der Timer eine zufällige Verzögerung, kann der Countdown nur eine Annäherung sein.</td></tr>
     <tr><td>Es gibt überhaupt keinen Countdown (AMG Commander)</td><td>Das ist normal. Der Commander meldet seine Startverzögerung nicht.</td></tr>
-    <tr><td>Der rote Rand bleibt nach dem Aufheben der Stummschaltung bestehen (Double Alpha EDGE)</td><td>Der Rand verschwindet, wenn der Timer das Aufheben der Stummschaltung, einen Start oder einen Schuss meldet. Prüfen Sie, ob die Taste am Timer die Stummschaltung tatsächlich ein- und ausschaltet.</td></tr>
+    <tr><td>Der rote Rand bleibt bestehen, nachdem der Stummmodus beendet wurde (Double Alpha EDGE)</td><td>Der Rand verschwindet, wenn der Timer das Beenden des Stummmodus, einen Start oder einen Schuss meldet. Prüfen Sie, ob die Taste am Timer den Stummmodus tatsächlich einschaltet und beendet.</td></tr>
     <tr><td>Der Countdown steht nach dem Einschalten auf 0</td><td>Das ist normal. Der eingegebene Countdown wird beim Ausschalten des Displays nicht gespeichert.</td></tr>
   </tbody>
 </table>
