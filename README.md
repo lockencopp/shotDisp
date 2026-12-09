@@ -13,8 +13,9 @@ Supported timers:
 - AMG Lab Commander, advertised as `AMG Lab...` (custom PCB firmware only)
 
 The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
-A user manual is in [docs/user_manual.html](docs/user_manual.html); export it to
-PDF with `docs\export_pdf.bat`.
+A user manual is in [docs/user_manual.html](docs/user_manual.html) (German:
+[docs/user_manual_de.html](docs/user_manual_de.html)); export it to
+PDF with `docs\export_pdf.bat` (pass the HTML and PDF paths to export the German version).
 
 ## Features
 
@@ -430,6 +431,7 @@ shotDisp/
 ├── include/             Optional project headers
 ├── docs/
 │   ├── user_manual.html User manual
+│   ├── user_manual_de.html German user manual
 │   └── export_pdf.bat   Exports the manual to PDF with headless Edge or Chrome
 ├── lib/                 Optional private libraries
 └── test/                PlatformIO unit tests
