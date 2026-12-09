@@ -1,0 +1,15 @@
+@page {
+  @bottom-center {
+    content: counter(page);
+  }
+}
+
+@media print {
+  .toc ol ol {
+    list-style-type: lower-alpha;
+  }
+
+  .toc a::after {
+    content: " " leader(".") " " target-counter(attr(href), page);
+  }
+}

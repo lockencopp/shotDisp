@@ -15,7 +15,14 @@ Supported timers:
 The project uses PlatformIO, Arduino, Adafruit Protomatter, and NimBLE-Arduino.
 A user manual is in [docs/user_manual.html](docs/user_manual.html) (German:
 [docs/user_manual_de.html](docs/user_manual_de.html)); export it to
-PDF with `docs\export_pdf.bat` (pass the HTML and PDF paths to export the German version).
+PDF with `docs\export_pdf.bat` (requires [WeasyPrint](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#installation)
+and its native dependencies). To export the German version, run
+`docs\export_pdf.bat docs\user_manual_de.html docs\user_manual_de.pdf`.
+The PDF export adds page numbers to the table of contents and page footers.
+On Windows, if WeasyPrint cannot find its native libraries, set
+`WEASYPRINT_DLL_DIRECTORIES` to the directory containing the Pango DLLs, for example
+`set "WEASYPRINT_DLL_DIRECTORIES=C:\Program Files\Inkscape\bin"` in Command Prompt
+if Inkscape is installed there.
 
 ## Features
 
@@ -432,7 +439,8 @@ shotDisp/
 ├── docs/
 │   ├── user_manual.html User manual
 │   ├── user_manual_de.html German user manual
-│   └── export_pdf.bat   Exports the manual to PDF with headless Edge or Chrome
+│   ├── manual_pdf.css   PDF table of contents and page numbering
+│   └── export_pdf.bat   Exports the manual to PDF with WeasyPrint
 ├── lib/                 Optional private libraries
 └── test/                PlatformIO unit tests
 ```

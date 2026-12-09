@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-rem Exports user_manual.html to user_manual.pdf using headless Edge or Chrome.
+rem Exports user_manual.html to user_manual.pdf using WeasyPrint.
 rem Usage: export_pdf.bat [input.html] [output.pdf]
 
 set "INPUT=%~1"
@@ -15,32 +15,17 @@ if not exist "%INPUT%" (
   exit /b 1
 )
 
-set "BROWSER="
-for %%P in (
-  "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
-  "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"
-  "%ProgramFiles%\Google\Chrome\Application\chrome.exe"
-  "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
-  "%LocalAppData%\Google\Chrome\Application\chrome.exe"
-) do (
-  if not defined BROWSER if exist %%P set "BROWSER=%%~P"
-)
-
-if not defined BROWSER (
-  echo Neither Microsoft Edge nor Google Chrome was found.
+where weasyprint >nul 2>nul
+if errorlevel 1 (
+  echo WeasyPrint was not found. Install it and add it to PATH.
   exit /b 1
 )
 
-for %%F in ("%INPUT%") do set "INPUT_URL=file:///%%~fF"
-set "INPUT_URL=%INPUT_URL:\=/%"
-
-if exist "%OUTPUT%" del "%OUTPUT%" 2>nul
-if exist "%OUTPUT%" (
-  echo Cannot overwrite %OUTPUT%. Close it in any PDF viewer and try again.
+weasyprint --stylesheet "%~dp0manual_pdf.css" "%INPUT%" "%OUTPUT%"
+if errorlevel 1 (
+  echo PDF export failed.
   exit /b 1
 )
-
-"%BROWSER%" --headless --disable-gpu --no-pdf-header-footer --print-to-pdf="%OUTPUT%" "%INPUT_URL%"
 
 if not exist "%OUTPUT%" (
   echo PDF export failed.
